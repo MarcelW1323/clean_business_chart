@@ -10,7 +10,7 @@ readme = "README.rst"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Marcel Wuijtenburg" }]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["matplotlib>=3.5.1", "pandas>=1.3"]
 keywords = ["clean business chart", "IBCS", "business chart", "clean business charts", "business charts", "chart", "charts"]
 classifiers = [
@@ -19,7 +19,6 @@ classifiers = [
     "Intended Audience :: Financial and Insurance Industry",
     "Natural Language :: English",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
