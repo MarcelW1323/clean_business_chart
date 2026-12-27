@@ -2,6 +2,15 @@
 History
 =======
 
+0.3.0 (not yet released)
+------------------------
+
+* Fixed: the bar chart with waterfall summed text columns too with pandas 2 and newer (only the numbers are summed now)
+* Fixed: dates in different notations in one Date column (e.g. 20220101 and 2022-02-21) could not be read with pandas 2 and newer
+* New: ``cbc.classic`` as a second name for the charts so far; ``cbc.next`` for the new generation (experimental)
+* The package is built with pyproject.toml (Python 3.9 and newer); the tests run on GitHub for every push
+
+
 0.2.20 (2025-09-05)
 -------------------
 

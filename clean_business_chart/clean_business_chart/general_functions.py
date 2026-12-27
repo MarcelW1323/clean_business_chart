@@ -1008,7 +1008,12 @@ def dataframe_date_to_year_and_month(dataframe, date_field, year_field, month_fi
     if len(available_headers) > 0:
         # There is a date column in the pandas dataframe, but the values in this column can have a non-date format yet. Be sure to make it a dateformat first
         date_column = available_headers[0]
-        export_dataframe[date_column] = pd.to_datetime(export_dataframe[date_column])
+        if int(pd.__version__.split(".")[0]) >= 2:
+            # pandas 2 and newer take the format of the first date for all dates; read each date by itself,
+            # so '20220101' and '2022-02-21' can be in one column (as pandas 1 did)
+            export_dataframe[date_column] = pd.to_datetime(export_dataframe[date_column], format="mixed")
+        else:
+            export_dataframe[date_column] = pd.to_datetime(export_dataframe[date_column])
         # Now we have a real date-format in this column, now extract the year and the month
         export_dataframe[year_field[0]]  = export_dataframe[date_column].dt.year
         if islist(month_field):
