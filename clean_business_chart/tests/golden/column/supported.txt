@@ -2,6 +2,7 @@
 # One name per line; lines with # are comments. A Python feature that is added brings its test cases here.
 # Some cases use drawing options that come later (05X style: left=separate, slabels=axis; vline: the line after the
 # last-closed month): their arithmetic is checked already, their picture differs in the gallery until then.
+# Not here: 115 (the switch for small multiples without their field: in Python a missing column is an error).
 
 
 # Comparisons, context, periods
@@ -75,7 +76,6 @@
 112-multiples-years
 113-multiples-ranked
 114-multiples-switched-off
-115-multiples-need-field
 117-multiples-blank-sorted
 118-multiples-blank-name
 119-multiples-versions-years

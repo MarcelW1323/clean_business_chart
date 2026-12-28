@@ -8,5 +8,5 @@ def test_classic_names_stay():
     assert cbc.BarWithWaterfall is cbc.classic.BarWithWaterfall
 
 
-def test_next_exists():
-    assert cbc.next.__all__ == []
+def test_next_offers_the_column_chart():
+    assert cbc.next.__all__ == ["ColumnChart"]

@@ -43,6 +43,8 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 140
 include = ["clean_business_chart/next/**/*.py", "clean_business_chart/classic.py", "tests/next/**/*.py"]
+# Made from the texts of the Power BI visual
+extend-exclude = ["clean_business_chart/next/_strings.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
