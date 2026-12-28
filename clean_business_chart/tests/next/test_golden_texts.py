@@ -18,20 +18,8 @@ from .powerbi import GOLDEN, call, load, supported_names
 
 pytestmark = pytest.mark.skipif(not GOLDEN.exists(), reason="the test cases are not part of the source package")
 
-# Drawing options that come later: their texts differ until then (the test says so when they match)
-LATER = {
-    "43-versions-bridge-separate": "05X: separate columns for AC1/AC2 and FC1/FC2",
-    "46-previous-month": "05X: separate columns for PM and PL",
-    "56-versions-own-names": "05X: separate columns and the names under the axis",
-    "92-versions-bridge-same-start": "05X: separate columns for AC1/AC2 and FC1/FC2",
-    "120-multiples-versions-years-axis": "05X: separate columns and the names under the axis",
-    "121-multiples-versions-own-names": "05X: separate columns and the names under the axis",
-}
-
-
 def cases():
-    return [pytest.param(name, marks=pytest.mark.xfail(reason=LATER[name], strict=True)) if name in LATER else name
-            for name in supported_names()]
+    return supported_names()
 
 
 def chart_texts(name: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:

@@ -45,6 +45,11 @@ def swatch(canvas: Canvas, x: float, y: float, size: float, scenario: str, html:
         canvas.rect(x, y, size, size, fill=style.fill, stroke=style.stroke, line=1, z=6)
 
 
+def lines_of(value: str) -> list[str]:
+    """The lines of a name: a new line ("\\n") in it starts a new one"""
+    return [line.strip() for line in value.split("\n") if line.strip()] or [value]
+
+
 class ValuesDrawing(ColumnDrawing):
     """The chart of the values in the area (x, y, width, height) of the canvas"""
 
@@ -85,7 +90,7 @@ class ValuesDrawing(ColumnDrawing):
         right_legend = [p for p in pair_of(last_month) if not any(p[0] == q[0] for q in left_legend)]
 
         def legend_width(items):
-            return max([0] + [measure(names[s]) for s, _ in items])
+            return max([0] + [measure(line) for s, _ in items for line in lines_of(names[s])])
 
         # ---- horizontal: the legend on the left, 12 month slots, the legend on the right (and the totals beside) ----
         label_left = max(size * 2, legend_width(left_legend) + 10)
@@ -150,10 +155,15 @@ class ValuesDrawing(ColumnDrawing):
         def place(items, x0, anchor):
             tags = sorted(((names[s], self.y(v / 2)) for s, v in items), key=lambda tag: -tag[1])
             ys = []
-            for k, (_, y) in enumerate(tags):
-                ys.append(min(y, ys[k - 1] - size * 1.15) if k > 0 else y)
+            for k, (label, y) in enumerate(tags):
+                # A name with a new line ("\n") takes more lines
+                distance = (len(lines_of(label)) + len(lines_of(tags[k - 1][0]))) / 2 * size * 1.15 if k > 0 else 0
+                ys.append(min(y, ys[k - 1] - distance) if k > 0 else y)
             for (label, _), y in zip(tags, ys, strict=True):
-                self.text(x0, y, label, anchor, "middle")
+                lines = lines_of(label)
+                with self.c.one_text():
+                    for i, line in enumerate(lines):
+                        self.text(x0, y - (len(lines) - 1) / 2 * size * 1.15 + i * size * 1.15, line, anchor, "middle")
 
         if first_month is not None:
             place(left_legend, center(first_month.index) - column_width / 2 - 4, "end")

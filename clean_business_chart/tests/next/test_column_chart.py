@@ -153,3 +153,39 @@ def test_show_in_jupyter_displays_the_picture(monkeypatch):
 def test_the_figure_is_a_matplotlib_figure():
     from matplotlib.figure import Figure
     assert isinstance(cbc.next.ColumnChart(resolution=(800, 450)).figure, Figure)
+
+
+def picture(chart) -> bytes:
+    import io
+    buffer = io.BytesIO()
+    chart.draw().save(buffer, format="png")
+    return buffer.getvalue()
+
+
+def test_the_line_after_the_last_closed_month_is_on_by_default():
+    kw = {"columns": {"Omzet": "AC"}, "unit": "USD", "resolution": (800, 450), "last_closed_month": 8}
+    chart = cbc.next.ColumnChart(data(), **kw)
+    assert chart.settings.closed_line is True
+    assert picture(chart) != picture(cbc.next.ColumnChart(data(), closed_line=False, **kw))
+    # Not after December, and not without AC as the base
+    assert picture(cbc.next.ColumnChart(data(), **{**kw, "last_closed_month": 12})) == \
+        picture(cbc.next.ColumnChart(data(), closed_line=False, **{**kw, "last_closed_month": 12}))
+
+
+@pytest.mark.parametrize("settings", [{"left_totals": "side"}, {"scenario_labels": "under"}])
+def test_the_05x_settings_are_checked(settings):
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
+
+
+@pytest.mark.parametrize("name, flat", [("Sales\nbudget", "Salesbudget"), ("Sales \nbudget", "Sales budget"), ("Sales\n budget", "Sales budget")])
+def test_a_new_line_in_a_name(name, flat):
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", names={"PL": name}, scenario_labels="axis",
+                                 left_totals="separate", resolution=(1280, 720))
+    # Around the chart (title, notes, messages) one line, without a space unless one was typed
+    assert chart.title[-1] == f"2025 AC&FC vs {flat}"
+    # In the chart two lines: under the axis and next to the first month
+    texts = chart.draw().written["chart"]
+    assert texts.count("Sales") >= 1 and texts.count("budget") >= 1
+    assert "Salesbudget" in texts or "Sales budget" not in texts
+    assert chart.draw().overlapping_texts() == []

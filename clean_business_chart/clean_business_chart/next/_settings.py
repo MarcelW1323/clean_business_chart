@@ -61,6 +61,12 @@ class ColumnSettings:
     part_labels: str = "short"
     # The values of the comparison columns behind (e.g. PL), where they stick out and fit
     reference_numbers: bool = False
+    # IBCS 05X: the two totals on the left overlapping ("grouped") or side by side ("separate"; PY then as AC of the previous year)
+    left_totals: str = "grouped"
+    # The scenario names next to the columns ("beside") or under the axis, below the years and months ("axis", IBCS 05X)
+    scenario_labels: str = "beside"
+    # A black line after the last-closed month (with AC as the base and months after it)
+    closed_line: bool = True
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -83,6 +89,8 @@ class ColumnSettings:
         self._choice("multiples_arrangement", ("stacked", "grid"))
         self._choice("month_labels", ("1", "3"))
         self._choice("part_labels", ("short", "numbers", "names"))
+        self._choice("left_totals", ("grouped", "separate"))
+        self._choice("scenario_labels", ("beside", "axis"))
         if self.view is not None:
             self._choice("view", ("chart", "values"))
         for name in ("max_decimals", "max_percent_decimals"):

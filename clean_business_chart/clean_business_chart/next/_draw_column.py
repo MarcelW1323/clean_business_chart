@@ -1,8 +1,8 @@
 """
 The column chart itself, drawn as the Power BI visual draws it (chartView.ts): the totals on the left (the reference
-and the context, overlapping), the months with their columns and the waterfall, the total on the right (AC + FC) and
-the storytelling variances. Not yet: the 05X style (separate columns, axis names),
-the line after the last closed month, triangles, extra variance charts, ytd columns.
+and the context, overlapping or side by side), the months with their columns and the waterfall, the total on the right
+(AC + FC), the storytelling variances, the names next to the columns or under the axis (IBCS 05X) and the line after
+the last-closed month. Not yet: guide lines, triangles, extra variance charts, ytd columns.
 """
 
 from __future__ import annotations
@@ -74,19 +74,24 @@ class Layout:
     delta_bar_width: float
 
 
-def layout(width: float, has_two_left: bool, delta_count: int, size: float, right: dict, left: dict, month_count: int = 12) -> Layout:
+def layout(width: float, has_two_left: bool, delta_count: int, size: float, right: dict, left: dict, month_count: int = 12,
+           name_chars: int = 3, separate: bool = False, axis_mode: bool = False, axis_tags: bool = False, left_names_px: float = 0) -> Layout:
     """
     The horizontal layout in units (one unit is the width of a month); the names next to the columns and the numbers of
-    the storytelling variances get their measured width in pixels (grouped left totals, names beside the columns)
+    the storytelling variances get their measured width in pixels. Separate left totals stand side by side (IBCS 05X);
+    with the names under the axis (axis_tags) the names at the first month pair and after the last month get room.
     """
     slot_factor = 1 if month_count == 12 else 1.1
     period_units = month_count * slot_factor
+    scenario_label_px = size * (0.6 * name_chars + 0.6)
     delta_bar = 0.3
     left_label = {"px": left["names_px"] + 4 if left["names_px"] > 0 else 0, "u": 0}
-    left_slot = 1.3
-    ref_names_px = left["front_names_px"] + 8 if left["front_names_px"] > 0 else 0
+    left_slot = 2.3 if separate and has_two_left else 1.3
+    # Right of the left totals: the front column's names (beside) and the names at the first month pair (axis), 4 px on both sides
+    ref_names_px = (left["front_names_px"] + 8 if left["front_names_px"] > 0 else 0) + (left["tags_px"] + 8 if axis_tags and left["tags_px"] > 0 else 0)
     ref_label = {"px": ref_names_px, "u": 0.1} if ref_names_px > 0 else {"px": max(6, size * 0.5), "u": 0.15}
-    gap_right = {"px": 0, "u": 0.4}
+    # After the months: the name of the last scenario with the names under the axis ("FC")
+    gap_right = {"px": scenario_label_px, "u": 0.3} if axis_tags else {"px": 0, "u": 0.4}
     right_slot = 1.3
     part_label = {"px": 4 + right["part_names_px"] + right["gap_px"], "u": 0}
     delta_slot_px = [4 + (right["delta_labels_px"][k] if k < len(right["delta_labels_px"]) else size * 3.6) + right["gap_px"]
@@ -99,14 +104,23 @@ def layout(width: float, has_two_left: bool, delta_count: int, size: float, righ
 
     unit = unit_for(0)
     # The texts under the left-most total column must stay inside the visual
-    first_center_u = left_slot / 2 - (0.125 if has_two_left else 0)
+    first_center_u = left_slot / 2 - (0.575 if separate and has_two_left else 0.125 if has_two_left else 0)
     for _ in range(3):
         if left_label["px"] + first_center_u * unit >= left["under_half_px"] + 2:
             break
         left_label["px"] = left["under_half_px"] + 2 - first_center_u * unit
         unit = unit_for(0)
-    left_total = left_label["px"] + (left_label["u"] + left_slot / 2) * unit
-    month_start = left_total + (left_slot / 2 + ref_label["u"]) * unit + ref_label["px"]
+    # Separate left totals with the names under the axis: the names under them must not touch (three spaces between)
+    left_extra = 0.0
+    if separate and has_two_left and left_names_px > 0:
+        needed = left_names_px + right["gap_px"]
+        for _ in range(4):
+            if 1.15 * unit + left_extra >= needed:
+                break
+            left_extra = needed - 1.15 * unit
+            unit = unit_for(left_extra)
+    left_total = left_label["px"] + (left_label["u"] + left_slot / 2) * unit + left_extra / 2
+    month_start = left_total + (left_slot / 2 + ref_label["u"]) * unit + ref_label["px"] + left_extra / 2
     right_total = month_start + (period_units + gap_right["u"] + right_slot / 2) * unit + gap_right["px"]
     delta = right_total + (right_slot / 2) * unit + part_label["px"]
     column_part = 0.65
@@ -116,7 +130,8 @@ def layout(width: float, has_two_left: bool, delta_count: int, size: float, righ
     for k in range(delta_count):
         slots.append(x)
         x += delta_bar * unit + delta_slot_px[k]
-    return Layout(unit, left_total, 0.125 * unit, month_start, right_total, delta, slots[-1], slots, total_bar_width,
+    left_offset = total_bar_width / 2 + 0.2 * unit + left_extra / 2 if separate else 0.125 * unit
+    return Layout(unit, left_total, left_offset, month_start, right_total, delta, slots[-1], slots, total_bar_width,
                   slot_factor * unit, column_part * slot_factor * unit, 0.125 * column_part * slot_factor * unit, 0.15 * unit)
 
 
@@ -143,6 +158,9 @@ class ColumnDrawing:
         self.last_scale: dict | None = None
         self.geometry: dict | None = None
         self.value_labels = True
+        # The top of the texts and columns drawn (canvas pixels): the line after the last-closed month ends above it
+        self.content_top = float("inf")
+        self.name_rows = 0
         self.c = canvas
         self.ox, self.oy = x, y
         self.width, self.height = width, height
@@ -160,6 +178,8 @@ class ColumnDrawing:
         self.c.line(self.ox + x1, self.oy + y1, self.ox + x2, self.oy + y2, color, width, z=z)
 
     def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5):
+        if value:
+            self.content_top = min(self.content_top, self.c.text_box(self.ox + x, self.oy + y, value, size or self.size, anchor, baseline, weight).top)
         return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z)
 
     def name_text(self, x, y, value, anchor):
@@ -173,6 +193,7 @@ class ColumnDrawing:
     def styled_rect(self, x, w, y1, y2, style: Style, z=2):
         top, height = min(y1, y2), max(1, abs(y1 - y2))
         w = max(1, w)
+        self.content_top = min(self.content_top, self.oy + top)
         if style.hatch:
             color, spacing, line = style.hatch
             self.c.hatch(self.ox + x, self.oy + top, w, height, color, spacing, line, background=style.fill, z=z)
@@ -219,6 +240,7 @@ class ColumnDrawing:
         model = self.model
         chart = self.chart
         size = self.size
+        self.content_top = float("inf")
         t = model.totals
         ref = model.comparison.reference
         context = t.context
@@ -226,7 +248,66 @@ class ColumnDrawing:
         if self.width < 60 or self.height < 60:
             return
 
-        axis_space = size + 3 + 5
+        settings = chart.settings
+        axis_mode = settings.scenario_labels == "axis"
+        separate = settings.left_totals == "separate"
+
+        def name(s):
+            return names[s]
+
+        show_totals = model.comparison_available
+        left_columns = [{"scenario": ref, "total": t.reference, "parts": t.reference_parts or [TotalPart(ref, t.reference)]}]
+        if context:
+            left_columns.append({"scenario": context.scenario, "total": context.total, "parts": [TotalPart(context.scenario, context.total)]})
+        left_columns.sort(key=lambda c: TIME_ORDER.index(c["scenario"]))
+        back = left_columns[0] if len(left_columns) == 2 else None
+        front = left_columns[-1]
+
+        # Separate totals: PY (previous year) is shown as the actuals (AC) of the previous year; PM stays PM
+        def as_previous_year_actual(s):
+            return separate and s == "PP" and model.previous_period == "year"
+
+        def left_name(s):
+            return name("AC") if as_previous_year_actual(s) else name(s)
+
+        def left_period(s):
+            return chart.previous_period_label(model) if as_previous_year_actual(s) else chart.period_label(model)
+
+        # A version comparison (AC1&FC1 vs AC2&FC2): its columns stand for the whole term, also when a part is missing
+        version_columns = model.comparison.reference_fillers is not None
+
+        def join_names(scenarios, name_of):
+            return "+".join(dict.fromkeys(name_of(s) for s in scenarios))
+
+        # Under the axis: the own name of the term, else its parts joined with "+" (a version comparison always both)
+        def column_name(c):
+            if c["scenario"] == ref and model.estimate_names["reference"]:
+                return model.estimate_names["reference"]
+            if version_columns and c["scenario"] == ref:
+                return join_names([model.comparison.reference, *model.comparison.reference_fillers], left_name)
+            return join_names([p.scenario for p in c["parts"]], left_name) if c["parts"] else left_name(c["scenario"])
+
+        base_column_name = model.estimate_names["base"] or join_names(
+            [model.comparison.main, *model.comparison.fillers] if version_columns else [p.scenario for p in t.base_parts], name)
+
+        def part_name(part: TotalPart) -> str:
+            if part.range:
+                months = part.months or list(range(part.range["first"], part.range["last"] + 1))
+                return f"{left_name(part.scenario)} {chart.range_label(months)}"
+            return left_name(part.scenario)
+
+        # The texts under the axis, a row per line: a name with a new line ("\n") takes more rows
+        def lines_of(value: str) -> list[str]:
+            return [line.strip() for line in value.split("\n") if line.strip()]
+
+        left_under = ([column_name(back), column_name(front)] if separate and back else ["/".join(column_name(c) for c in left_columns)]) \
+            if show_totals else []
+        month_tags = [name(m.base_scenario) for i, m in enumerate(model.months)
+                      if m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None)]
+        name_rows = max([1] + [len(lines_of(v)) for v in left_under + month_tags + ([base_column_name] if show_totals else [])]) if axis_mode else 0
+        self.name_rows = name_rows
+
+        axis_space = (1 + name_rows) * (size + 3) + 5
         plot_height = self.height - axis_space
         label_space = size + 6
         values = [0, t.base, t.reference] + ([context.total] if context else [])
@@ -256,44 +337,58 @@ class ColumnDrawing:
         def fmt_total_delta(v):
             return f.delta(scaled(v), model.decimals.totals)
 
-        show_totals = model.comparison_available
-        left_columns = [{"scenario": ref, "total": t.reference, "parts": t.reference_parts or [TotalPart(ref, t.reference)]}]
-        if context:
-            left_columns.append({"scenario": context.scenario, "total": context.total, "parts": [TotalPart(context.scenario, context.total)]})
-        left_columns.sort(key=lambda c: TIME_ORDER.index(c["scenario"]))
-        back = left_columns[0] if len(left_columns) == 2 else None
-        front = left_columns[-1]
-
-        def part_name(part: TotalPart) -> str:
-            if part.range:
-                months = part.months or list(range(part.range["first"], part.range["last"] + 1))
-                return f"{names[part.scenario]} {chart.range_label(months)}"
-            return names[part.scenario]
-
         def measure(value):
             return self.c.measure(value, size)
+
+        def widest_line_px(value: str) -> float:
+            return max([0] + [measure(line) for line in lines_of(value)])
 
         gap_px = measure("\u00a0\u00a0\u00a0")
 
         def longest_word_px(value: str) -> float:
             return max([0] + [measure(w) for w in value.split()])
 
+        # Names with more words are wrapped over more lines, so the longest word counts (for the name after the last month)
+        name_chars = max([3] + [max([0] + [len(w) for w in name(s).split()]) for s in model.available])
+        axis_tags = axis_mode
         delta_texts = [fmt_total_delta(t.delta)]
         if t.parts:
             delta_texts.append(fmt_total_delta(t.parts.delta))
         if context:
             delta_texts.append(fmt_total_delta(context.delta))
-        right_spacing = {"part_names_px": max([0] + [longest_word_px(names[p.scenario]) for p in t.base_parts]),
+        right_spacing = {"part_names_px": max([0] + [longest_word_px(name(p.scenario)) for p in t.base_parts]),
                          "delta_labels_px": [measure(v) for v in delta_texts], "gap_px": gap_px}
 
-        def column_names_px(c):
-            return max([0] + [longest_word_px(part_name(p)) for p in c["parts"]]) if c and show_totals else 0
+        # Separate left totals with the names under the axis: each column has its name under it (PY as AC of the previous year)
+        def axis_name(s):
+            return name("AC") if s == "PP" and model.previous_period == "year" else name(s)
 
-        first_under = [chart.period_label(model)] if show_totals else []
+        reference_part_names = list(dict.fromkeys(axis_name(p.scenario) for p in t.reference_parts))
+        left_names_px = max(
+            widest_line_px(model.estimate_names["reference"] or ("+".join(reference_part_names) if len(reference_part_names) > 1 else axis_name(ref))),
+            widest_line_px(axis_name(context.scenario))) if axis_mode and separate and context else 0
+
+        def column_names_px(c):
+            return max([0] + [longest_word_px(part_name(p)) for p in c["parts"] if not axis_mode or part_name(p) != column_name(c)]) \
+                if c and show_totals else 0
+
+        first_pair = next((m for m in model.months if m.base is not None or m.reference is not None), None)
+        tag_names = [v for v in ([name(first_pair.base_scenario) if first_pair.base is not None and first_pair.base_scenario else "",
+                                  name(first_pair.reference_scenario or ref) if first_pair.reference is not None and not first_pair.filled else ""]
+                                 if axis_tags and first_pair else []) if v]
+        tags_px = max(longest_word_px(v) for v in tag_names) + (len(tag_names) - 1) * max(2, size * 0.3) if tag_names else 0
+        # The texts under the axis are centered under the left-most column; they must not stick out on the left
+        if not show_totals:
+            first_under = []
+        elif separate and back:
+            first_under = [left_period(back["scenario"]), column_name(back) if axis_mode else ""]
+        else:
+            first_under = [left_period(front["scenario"]), "/".join(column_name(c) for c in left_columns) if axis_mode else ""]
         left_spacing = {"names_px": column_names_px(back or front), "front_names_px": column_names_px(front) if back else 0,
-                        "under_half_px": max([0] + [measure(v) for v in first_under]) / 2}
+                        "tags_px": tags_px, "under_half_px": max([0] + [widest_line_px(v) for v in first_under if v]) / 2}
         delta_count = 1 + (1 if t.parts else 0) + (1 if context else 0)
-        lay = layout(self.width, context is not None, delta_count, size, right_spacing, left_spacing, len(model.months))
+        lay = layout(self.width, context is not None, delta_count, size, right_spacing, left_spacing, len(model.months),
+                     name_chars=name_chars, separate=separate, axis_mode=axis_mode, axis_tags=axis_tags, left_names_px=left_names_px)
         self.lay = lay
         show_value_labels = lay.unit >= size * 1.9
         self.value_labels = show_value_labels
@@ -338,7 +433,9 @@ class ColumnDrawing:
                 if k > 0 and part.scenario == c["parts"][k - 1].scenario and part.scenario != "PL":
                     self.line(x, self.y(stack_bottom), x + lay.total_bar_width, self.y(stack_bottom), BACKGROUND, 1, z=2.5)
                 mid = self.y(stack_bottom + part.value / 2)
-                self.name_text(x - 4 if side == "end" else x + lay.total_bar_width + 4, mid, part_name(part), side)
+                # The name of the part, unless the same name is under the column (e.g. PY under the axis)
+                if not axis_mode or part_name(part) != column_name(c):
+                    self.name_text(x - 4 if side == "end" else x + lay.total_bar_width + 4, mid, part_name(part), side)
                 if len(c["parts"]) > 1:
                     self.column_number(x + lay.total_bar_width / 2, mid, lay.total_bar_width, abs(self.y(stack_bottom) - self.y(top)),
                                        fmt_total(part.value), part.scenario == "AC")
@@ -351,7 +448,9 @@ class ColumnDrawing:
             else:
                 left_column(front, front_x, "end")
             end_label(front_x + lay.total_bar_width / 2, 0, front["total"], fmt_total(front["total"]))
-            if back:
+            if back and separate:
+                end_label(back_x + lay.total_bar_width / 2, 0, back["total"], fmt_total(back["total"]))
+            elif back:
                 front_label_top = self.y(max(0, front["total"])) - 4 - size
                 if self.y(back["total"]) < front_label_top - 2:
                     self.text(back_x + lay.total_bar_width / 2, self.y(back["total"]) - 4, fmt_total(back["total"]))
@@ -442,7 +541,8 @@ class ColumnDrawing:
                 top = stack_bottom + part.value
                 self.bar(right_x, lay.total_bar_width, stack_bottom, top, part.scenario)
                 mid = self.y(stack_bottom + part.value / 2)
-                self.name_text(right_x + lay.total_bar_width + 4, mid, names[part.scenario], "start")
+                if not axis_mode or name(part.scenario) != base_column_name:
+                    self.name_text(right_x + lay.total_bar_width + 4, mid, name(part.scenario), "start")
                 if len(t.base_parts) > 1:
                     self.column_number(lay.right_total, mid, lay.total_bar_width, abs(self.y(stack_bottom) - self.y(top)),
                                        fmt_total(part.value), part.scenario == "AC")
@@ -489,18 +589,78 @@ class ColumnDrawing:
         overhang = 0.225 * lay.unit
         self.line(lay.month_start, baseline_y, months_end, baseline_y, ZERO_LINE, 1.5, z=6)
         if show_totals:
-            self.line(back_x - overhang, baseline_y, front_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
+            if separate and back:
+                # Side by side: each column (often another year) has its own zero line, with a gap in between
+                gap = front_x - (back_x + lay.total_bar_width)
+                side_overhang = max(0, min(overhang, gap / 2 - 4))
+                self.line(back_x - overhang, baseline_y, back_x + lay.total_bar_width + side_overhang, baseline_y, ZERO_LINE, 1.5, z=6)
+                self.line(front_x - side_overhang, baseline_y, front_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
+            else:
+                self.line(back_x - overhang, baseline_y, front_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
             self.line(right_x - overhang, baseline_y, right_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
 
-        # ---- under the axis: the months and the periods ----
+        # ---- under the axis: the months, the periods and (IBCS 05X) the scenario names ----
         line1 = plot_height + size + 3
+        row_height = size + 3
+        last_row = line1
+
+        def under_axis(x, value, rows_from=1, anchor="middle"):
+            """A text under the axis from the given row on, a row per line"""
+            nonlocal last_row
+            for k, line in enumerate(lines_of(value)):
+                row = line1 + (rows_from - 1 + k) * row_height
+                self.text(x, row, line, anchor, halo=0)
+                last_row = max(last_row, row)
+
         if show_axis_labels:
             labels = chart.month_labels(self.month_width, self.main_size)
             for i, m in enumerate(model.months):
-                self.text(month_center(i) + lay.column_shift, line1, labels[m.index], halo=0)
+                x = month_center(i) + lay.column_shift
+                under_axis(x, labels[m.index])
+                # The scenario name under the first month of each part (Jan AC, Sep FC), left aligned with the month name
+                if axis_mode and m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None):
+                    under_axis(x - measure(labels[m.index]) / 2, name(m.base_scenario), 2, "start")
             if show_totals:
-                self.text(lay.left_total, line1, chart.period_label(model), halo=0)
-                self.text(lay.right_total, line1, chart.period_label(model), halo=0)
+                if separate and back:
+                    under_axis(back_x + lay.total_bar_width / 2, left_period(back["scenario"]))
+                    under_axis(front_x + lay.total_bar_width / 2, left_period(front["scenario"]))
+                    if axis_mode:
+                        under_axis(back_x + lay.total_bar_width / 2, column_name(back), 2)
+                        under_axis(front_x + lay.total_bar_width / 2, column_name(front), 2)
+                else:
+                    under_axis(lay.left_total, left_period(front["scenario"]))
+                    if axis_mode:
+                        under_axis(lay.left_total, "/".join(column_name(c) for c in left_columns), 2)
+                under_axis(lay.right_total, chart.period_label(model))
+                if axis_mode:
+                    # The parts of the total are added up, so "AC+FC"
+                    under_axis(lay.right_total, base_column_name, 2)
+
+        # ---- names under the axis (IBCS 05X): the names next to the first month pair and after the last month ----
+        if axis_tags and show_value_labels:
+            first = first_pair
+            if first:
+                pair_left = month_center(first.index) - lay.column_shift - cw / 2 - 4
+                tags = []
+                if first.base is not None and first.base_scenario:
+                    tags.append([self.y(first.base), name(first.base_scenario), first.base_scenario])
+                if first.reference is not None and not first.filled:
+                    scenario = first.reference_scenario or ref
+                    tags.append([self.y(first.reference), name(scenario), scenario])
+                # Keep the names apart (wrapped names take more lines), pushing upwards from the lowest
+                tags.sort(key=lambda tag: -tag[0])
+                for k in range(1, len(tags)):
+                    distance = (len(tags[k][1].split()) + len(tags[k - 1][1].split())) / 2 * size * 1.15
+                    tags[k][0] = min(tags[k][0], tags[k - 1][0] - distance)
+                # A little stagger, following the order in time: the earliest name (e.g. PY) most to the left
+                step = max(2, size * 0.3)
+                ranks = [TIME_ORDER.index(tag[2]) for tag in tags]
+                latest = max(ranks) if ranks else 0
+                for tag, rank in zip(tags, ranks, strict=True):
+                    self.name_text(pair_left - (latest - rank) * step, tag[0], tag[1], "end")
+            last = next((m for m in reversed(model.months) if m.base is not None), None)
+            if last and first and last.base_scenario and last.base_scenario != first.base_scenario:
+                self.name_text(month_center(last.index) + lay.column_shift + cw / 2 + 4, self.y(last.base / 2), name(last.base_scenario), "start")
 
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
         if chart.settings.reference_numbers and show_value_labels:
@@ -519,6 +679,13 @@ class ColumnDrawing:
                 if self.c.is_free(box, self.ox, self.oy, self.ox + self.width, self.oy + self.height):
                     self.text(x, yy, fmt_detail(r), "middle", baseline)
 
+
+        # ---- the line after the last-closed month: from under the texts under the axis up to the highest number ----
+        closed_shown = settings.closed_line and model.comparison.main == "AC" and 0 <= model.last_closed < len(model.months) - 1
+        if closed_shown:
+            x = lay.month_start + (model.last_closed + 1) * lay.slot
+            content_top = max(0, min(self.content_top - self.oy, baseline_y) - 2)
+            self.line(x, content_top, x, min(self.height, last_row + size * 0.25), ZERO_LINE, 1.5, z=6.5)
 
 def draw_body(chart, canvas: Canvas, x: float, y: float, width: float, height: float, size: float) -> float:
     """Draws the chart in its area; returns how far its leftmost element is from x (the title lines up with it)"""

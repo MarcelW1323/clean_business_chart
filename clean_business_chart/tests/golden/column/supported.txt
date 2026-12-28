@@ -1,7 +1,5 @@
 # The test cases (from the Power BI column chart) the new Python column chart (cbc.next.ColumnChart) must match.
 # One name per line; lines with # are comments. A Python feature that is added brings its test cases here.
-# Some cases use drawing options that come later (05X style: left=separate, slabels=axis; vline: the line after the
-# last-closed month): their arithmetic is checked already, their picture differs in the gallery until then.
 # Not here: 115 (the switch for small multiples without their field: in Python a missing column is an error).
 
 
@@ -23,6 +21,8 @@
 46-previous-month
 132-running-month-overlap
 133-running-month-stacked
+128-split-waterfall-september
+129-split-waterfall-py
 
 # Versions (PL1/PL2, FC1/FC2, AC1&FC1 vs AC2&FC2, AC&FC1 vs FC2)
 12-pl-versions-light
@@ -32,6 +32,7 @@
 43-versions-bridge-separate
 56-versions-own-names
 60-versions-names-beside
+61-axis-long-names
 92-versions-bridge-same-start
 167-acfc1-vs-fc2
 

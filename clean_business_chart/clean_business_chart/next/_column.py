@@ -92,6 +92,11 @@ def _from_yyyymmdd(digits: str) -> dt.date | None:
         return None
 
 
+def flat(name: str | None) -> str | None:
+    """A name on one line: a new line in it ("\\n", for the chart) is left out, without a space ("Sales\\nbudget": Salesbudget)"""
+    return name.replace("\n", "") if name else name
+
+
 class ColumnChart:
     """
     A column chart with a waterfall, following the IBCS: the months, the totals left and right, the variances and
@@ -141,7 +146,8 @@ class ColumnChart:
         return value
 
     def name(self, scenario: str) -> str:
-        return self.model.names[scenario]
+        """The name of a scenario in the texts around the chart (title, notes, table): a new line in it ("\\n") is left out"""
+        return flat(self.model.names[scenario])
 
     def _options(self, **changes) -> ModelOptions:
         s = self.settings
@@ -156,13 +162,13 @@ class ColumnChart:
         """The base of the comparison: "AC&FC" (or its own name)"""
         model = model or self.model
         parts = [self.name(p.scenario) for p in model.totals.base_parts]
-        return model.estimate_names["base"] or ("&".join(parts) if parts else self.name(model.comparison.main))
+        return flat(model.estimate_names["base"]) or ("&".join(parts) if parts else self.name(model.comparison.main))
 
     def reference_text(self, model: ChartModel | None = None) -> str:
         """The reference: "PL"; a version comparison has two parts: AC2&FC2 (or its own name)"""
         model = model or self.model
         names = list(dict.fromkeys(self.name(p.scenario) for p in model.totals.reference_parts))
-        return model.estimate_names["reference"] or ("&".join(names) if len(names) > 1 else self.name(model.comparison.reference))
+        return flat(model.estimate_names["reference"]) or ("&".join(names) if len(names) > 1 else self.name(model.comparison.reference))
 
     def comparison_text(self) -> str:
         return f"{self.base_text()} {self._text('Title_Versus')} {self.reference_text()}"
@@ -190,6 +196,13 @@ class ColumnChart:
         if not model.period.complete:
             return f"{long[model.period.first]}..{long[model.period.last]}"
         return model.year or self._text("Table_Total")
+
+    def previous_period_label(self, model: ChartModel | None = None) -> str:
+        """Under a PY column shown as the actuals of the previous year (separate left totals): that year, or the same months"""
+        model = model or self.model
+        if model.period.complete and model.year and str(model.year).lstrip("-").isdigit():
+            return str(int(model.year) - 1)
+        return self.period_label(model)
 
     def range_label(self, months: list[int]) -> str:
         """The months of a part of a split column: "1..8", "01..08" or "Jan..Aug"; runs joined with "+" (1..6+9..12)"""

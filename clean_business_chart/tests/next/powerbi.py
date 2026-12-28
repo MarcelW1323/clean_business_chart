@@ -131,5 +131,8 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         month_labels=settings["months"]["labelStyle"],
         part_labels=settings["months"]["partLabels"],
         reference_numbers=display.get("referenceNumbers", False),
+        left_totals=display["leftTotals"],
+        scenario_labels=display["scenarioLabels"],
+        closed_line=display["closedLine"],
     )
     return frame, renames, params
