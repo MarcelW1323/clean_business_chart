@@ -1,0 +1,94 @@
+# The test cases (from the Power BI column chart) the new Python column chart (cbc.next.ColumnChart) must match.
+# One name per line; lines with # are comments. A Python feature that is added brings its test cases here.
+# Some cases use drawing options that come later (05X style: left=separate, slabels=axis; vline: the line after the
+# last-closed month): their arithmetic is checked already, their picture differs in the gallery until then.
+
+
+# Comparisons, context, periods
+03-acfc-pl
+05-acpl-pl-year
+06-ac-pl-closed
+07-acfc-py-context-pl
+08-ac-fc-context-pl
+10-fc-pl
+11-pl-py
+15-last-closed-field
+22-costs-negative-is-good
+46-previous-month
+132-running-month-overlap
+133-running-month-stacked
+
+# Versions (PL1/PL2, FC1/FC2, AC1&FC1 vs AC2&FC2, AC&FC1 vs FC2)
+12-pl-versions-light
+13-fc-versions-context-pl
+14-fc-versions-py-lower
+42-versions-bridge
+43-versions-bridge-separate
+56-versions-own-names
+60-versions-names-beside
+92-versions-bridge-same-start
+167-acfc1-vs-fc2
+
+# Data checks, Year field, PL as annual value
+16-unit-and-field-name
+17-months-text-missing
+18-months-invalid
+109-year-chosen
+110-year-not-found
+111-year-unchecked
+47-plan-year-context
+48-plan-year-reference
+49-plan-year-closed
+50-plan-year-conflict
+84-plan-year-differs
+97-plan-year-spread
+99-plan-year-spread-context
+164-plan-year-zero
+
+# Names, texts, title and footnote
+19-business-names
+55-footnote-date
+65-date-yyyymmdd
+71-filter-text-one-line
+87-filter-text-long
+88-filter-text-long-narrow
+93-multiples-title-one-line
+135-language-english
+147-reference-numbers
+149-reference-numbers-multiples
+171-no-title
+172-no-title-filter
+173-footnote-reserved
+174-footnote-one-line
+
+# Small multiples
+73-multiples
+74-multiples-total
+75-multiples-average
+80-multiples-values
+94-multiples-scaling-indicator
+96-multiples-scaling-indicator-largest
+104-multiples-chart
+105-multiples-chart-total
+106-multiples-chart-average
+107-multiples-versions
+112-multiples-years
+113-multiples-ranked
+114-multiples-switched-off
+115-multiples-need-field
+117-multiples-blank-sorted
+118-multiples-blank-name
+119-multiples-versions-years
+120-multiples-versions-years-axis
+121-multiples-versions-own-names
+122-multiples-grid
+123-multiples-grid-rows
+125-multiples-grid-chart
+126-multiples-small-and-total
+130-multiples-totals-beside
+141-multiples-plan-missing
+
+# Errors instead of the chart
+09-ac-fc-error
+45-versions-missing
+168-acfc1-vs-fc2-missing

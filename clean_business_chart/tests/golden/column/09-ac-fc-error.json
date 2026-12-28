@@ -1,0 +1,798 @@
+{
+ "name": "09-ac-fc-error",
+ "title": "AC vs FC without months where both are not 0: error",
+ "query": "cmp=AC_FC&acfczero=1",
+ "size": {
+  "width": 1100,
+  "height": 560
+ },
+ "preview": "09-ac-fc-error.png",
+ "data": {
+  "columns": {
+   "Year": [
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025,
+    2025
+   ],
+   "Month": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "PY": [
+    14000000,
+    16000000,
+    14000000,
+    17000000,
+    19000000,
+    17000000,
+    19000000,
+    22000000,
+    16000000,
+    17000000,
+    16000000,
+    22000000
+   ],
+   "PL": [
+    11000000,
+    10000000,
+    10000000,
+    10000000,
+    10000000,
+    10000000,
+    15000000,
+    14000000,
+    15000000,
+    15000000,
+    15000000,
+    19000000
+   ],
+   "AC": [
+    15000000,
+    13000000,
+    16000000,
+    7000000,
+    5000000,
+    6000000,
+    17000000,
+    11000000,
+    null,
+    null,
+    null,
+    null
+   ],
+   "FC": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26000000,
+    22000000,
+    13000000,
+    29000000
+   ]
+  },
+  "fields": [
+   {
+    "name": "Year",
+    "role": "year",
+    "displayName": "Year",
+    "queryName": null,
+    "format": null
+   },
+   {
+    "name": "Month",
+    "role": "category",
+    "displayName": "Month",
+    "queryName": null,
+    "format": null
+   },
+   {
+    "name": "PY",
+    "role": "pp",
+    "displayName": "Som van Net sales PP",
+    "queryName": "Sum(Projectwaarden.Net sales PP)",
+    "format": "\\$#,0"
+   },
+   {
+    "name": "PL",
+    "role": "pl",
+    "displayName": "Som van Net sales PL",
+    "queryName": "Sum(Projectwaarden.Net sales PL)",
+    "format": "\\$#,0"
+   },
+   {
+    "name": "AC",
+    "role": "ac",
+    "displayName": "Som van Net sales AC",
+    "queryName": "Sum(Projectwaarden.Net sales AC)",
+    "format": "\\$#,0"
+   },
+   {
+    "name": "FC",
+    "role": "fc",
+    "displayName": "Som van Net sales FC",
+    "queryName": "Sum(Projectwaarden.Net sales FC)",
+    "format": "\\$#,0"
+   }
+  ]
+ },
+ "settings": {
+  "annotations": {
+   "markers": "",
+   "state": ""
+  },
+  "charts": {
+   "contextAbsolute": false,
+   "contextPercent": false,
+   "mainPercent": false,
+   "panelStories": true,
+   "varianceMode": "monthly"
+  },
+  "comparison": {
+   "context": "auto",
+   "estimate1": "",
+   "estimate2": "",
+   "period": "year",
+   "positiveIsGood": true,
+   "previousPeriod": "year",
+   "scenario": "AC_FC",
+   "spreadPlanYear": true,
+   "year": ""
+  },
+  "display": {
+   "axisNames": "all",
+   "baseParts": "overlap",
+   "closedLine": false,
+   "detailLabels": true,
+   "guideLines": false,
+   "language": "auto",
+   "leftTotals": "grouped",
+   "lightPlanFill": false,
+   "numberStyle": "white",
+   "referenceNumbers": false,
+   "scalingValue": 0,
+   "scenarioLabels": "beside",
+   "splitWaterfall": false,
+   "startView": "chart",
+   "triangles": "auto",
+   "valueKind": "values"
+  },
+  "footnote": {
+   "reserve": false,
+   "size": "same",
+   "text": ""
+  },
+  "interaction": {
+   "clickMarkers": true,
+   "ellipses": true,
+   "highlight": "lighter",
+   "markerStyle": "filled",
+   "topNButtons": true,
+   "viewArrows": true
+  },
+  "months": {
+   "labelStyle": "3",
+   "partLabels": "short",
+   "periodLayout": "months"
+  },
+  "numbers": {
+   "fontSize": 10,
+   "fontSizeMode": "auto",
+   "percentDecimals": 0,
+   "valueDecimals": 0
+  },
+  "scenarioNames": {},
+  "smallMultiples": {
+   "arrangement": "stacked",
+   "blankName": "",
+   "rows": 0,
+   "show": false,
+   "sortDirection": "desc",
+   "sortKey": "data",
+   "topN": 0,
+   "totalCell": "none",
+   "totals": "title"
+  },
+  "table": {
+   "calculation": "auto",
+   "forecastMark": false,
+   "markers": true,
+   "varianceHeaders": "split"
+  },
+  "title": {
+   "layout": "three",
+   "measureName": "Net sales",
+   "organization": "ACME inc."
+  },
+  "ytd": {
+   "acName": "",
+   "color": "grey",
+   "fcName": "",
+   "show": false,
+   "showNumbers": false,
+   "size": "100"
+  }
+ },
+ "expected": {
+  "view": "chart",
+  "message": "AC vs FC: there is no month in which both AC and FC have a value other than 0.",
+  "title": [
+   "ACME inc.",
+   "Net sales in mUSD",
+   "2025"
+  ],
+  "note": null,
+  "footnote": null,
+  "model": {
+   "available": [
+    "PP",
+    "PL",
+    "AC",
+    "FC"
+   ],
+   "comparedMonthCount": 8,
+   "comparison": {
+    "fillers": [
+     "FC"
+    ],
+    "key": "AC_FC",
+    "main": "AC",
+    "reference": "FC"
+   },
+   "comparisonAvailable": false,
+   "dataDate": null,
+   "dataMonthCount": 12,
+   "dataUnit": "",
+   "decimals": {
+    "details": 0,
+    "percent": 0,
+    "totals": 0
+   },
+   "error": "Error_AcFcNoOverlap",
+   "errorArgs": [],
+   "estimateNames": {
+    "base": null,
+    "reference": null
+   },
+   "example": false,
+   "highlighted": false,
+   "invalidMonths": [],
+   "lastClosed": 7,
+   "measureName": "Net sales AC",
+   "months": [
+    {
+     "actualPart": null,
+     "base": 15000000,
+     "baseScenario": "AC",
+     "contextDelta": 4000000,
+     "contextDeltaPercent": 36.36363636363637,
+     "delta": 15000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 0,
+     "label": "Jan",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 15000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 11000000,
+      "PL2": null,
+      "PP": 14000000
+     },
+     "waterfallEnd": 15000000,
+     "waterfallStart": 0,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 13000000,
+     "baseScenario": "AC",
+     "contextDelta": 3000000,
+     "contextDeltaPercent": 30,
+     "delta": 13000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 1,
+     "label": "Feb",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 13000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 10000000,
+      "PL2": null,
+      "PP": 16000000
+     },
+     "waterfallEnd": 28000000,
+     "waterfallStart": 15000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 16000000,
+     "baseScenario": "AC",
+     "contextDelta": 6000000,
+     "contextDeltaPercent": 60,
+     "delta": 16000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 2,
+     "label": "Mar",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 16000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 10000000,
+      "PL2": null,
+      "PP": 14000000
+     },
+     "waterfallEnd": 44000000,
+     "waterfallStart": 28000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 7000000,
+     "baseScenario": "AC",
+     "contextDelta": -3000000,
+     "contextDeltaPercent": -30,
+     "delta": 7000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 3,
+     "label": "Apr",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 7000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 10000000,
+      "PL2": null,
+      "PP": 17000000
+     },
+     "waterfallEnd": 51000000,
+     "waterfallStart": 44000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 5000000,
+     "baseScenario": "AC",
+     "contextDelta": -5000000,
+     "contextDeltaPercent": -50,
+     "delta": 5000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 4,
+     "label": "May",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 5000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 10000000,
+      "PL2": null,
+      "PP": 19000000
+     },
+     "waterfallEnd": 56000000,
+     "waterfallStart": 51000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 6000000,
+     "baseScenario": "AC",
+     "contextDelta": -4000000,
+     "contextDeltaPercent": -40,
+     "delta": 6000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 5,
+     "label": "Jun",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 6000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 10000000,
+      "PL2": null,
+      "PP": 17000000
+     },
+     "waterfallEnd": 62000000,
+     "waterfallStart": 56000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 17000000,
+     "baseScenario": "AC",
+     "contextDelta": 2000000,
+     "contextDeltaPercent": 13.333333333333334,
+     "delta": 17000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 6,
+     "label": "Jul",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 17000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 15000000,
+      "PL2": null,
+      "PP": 19000000
+     },
+     "waterfallEnd": 79000000,
+     "waterfallStart": 62000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 11000000,
+     "baseScenario": "AC",
+     "contextDelta": -3000000,
+     "contextDeltaPercent": -21.428571428571427,
+     "delta": 11000000,
+     "deltaPercent": null,
+     "filled": false,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 7,
+     "label": "Aug",
+     "reference": 0,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": 11000000,
+      "AC2": null,
+      "FC": 0,
+      "FC2": null,
+      "PL": 14000000,
+      "PL2": null,
+      "PP": 22000000
+     },
+     "waterfallEnd": 90000000,
+     "waterfallStart": 79000000,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 26000000,
+     "baseScenario": "FC",
+     "contextDelta": 11000000,
+     "contextDeltaPercent": 73.33333333333333,
+     "delta": null,
+     "deltaPercent": null,
+     "filled": true,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 8,
+     "label": "Sep",
+     "reference": 26000000,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": null,
+      "AC2": null,
+      "FC": 26000000,
+      "FC2": null,
+      "PL": 15000000,
+      "PL2": null,
+      "PP": 16000000
+     },
+     "waterfallEnd": null,
+     "waterfallStart": null,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 22000000,
+     "baseScenario": "FC",
+     "contextDelta": 7000000,
+     "contextDeltaPercent": 46.666666666666664,
+     "delta": null,
+     "deltaPercent": null,
+     "filled": true,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 9,
+     "label": "Oct",
+     "reference": 22000000,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": null,
+      "AC2": null,
+      "FC": 22000000,
+      "FC2": null,
+      "PL": 15000000,
+      "PL2": null,
+      "PP": 17000000
+     },
+     "waterfallEnd": null,
+     "waterfallStart": null,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 13000000,
+     "baseScenario": "FC",
+     "contextDelta": -2000000,
+     "contextDeltaPercent": -13.333333333333334,
+     "delta": null,
+     "deltaPercent": null,
+     "filled": true,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 10,
+     "label": "Nov",
+     "reference": 13000000,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": null,
+      "AC2": null,
+      "FC": 13000000,
+      "FC2": null,
+      "PL": 15000000,
+      "PL2": null,
+      "PP": 16000000
+     },
+     "waterfallEnd": null,
+     "waterfallStart": null,
+     "ytd": null
+    },
+    {
+     "actualPart": null,
+     "base": 29000000,
+     "baseScenario": "FC",
+     "contextDelta": 10000000,
+     "contextDeltaPercent": 52.63157894736842,
+     "delta": null,
+     "deltaPercent": null,
+     "filled": true,
+     "forecastPart": null,
+     "ghostEnd": null,
+     "ghostStart": null,
+     "hasData": true,
+     "highlight": null,
+     "included": true,
+     "index": 11,
+     "label": "Dec",
+     "reference": 29000000,
+     "referenceScenario": "FC",
+     "values": {
+      "AC": null,
+      "AC2": null,
+      "FC": 29000000,
+      "FC2": null,
+      "PL": 19000000,
+      "PL2": null,
+      "PP": 22000000
+     },
+     "waterfallEnd": null,
+     "waterfallStart": null,
+     "ytd": null
+    }
+   ],
+   "multipleYears": false,
+   "multiplier": {
+    "denominator": 1000000,
+    "symbol": "m"
+   },
+   "names": {
+    "AC": "AC",
+    "AC2": "AC2",
+    "FC": "FC",
+    "FC2": "FC2",
+    "PL": "PL",
+    "PL2": "PL2",
+    "PP": "PY"
+   },
+   "period": {
+    "complete": true,
+    "first": 0,
+    "last": 11
+   },
+   "planSpread": false,
+   "planYearConflict": null,
+   "planYearOnly": null,
+   "previousPeriod": "year",
+   "totals": {
+    "base": 180000000,
+    "baseParts": [
+     {
+      "scenario": "AC",
+      "value": 90000000
+     },
+     {
+      "scenario": "FC",
+      "value": 90000000
+     }
+    ],
+    "context": {
+     "delta": 26000000,
+     "deltaPercent": 16.883116883116884,
+     "from": 154000000,
+     "monthly": true,
+     "scenario": "PL",
+     "target": 180000000,
+     "to": 180000000,
+     "total": 154000000
+    },
+    "delta": 90000000,
+    "deltaPercent": 100,
+    "parts": {
+     "base": {
+      "scenario": "AC",
+      "value": 90000000
+     },
+     "delta": 90000000,
+     "reference": {
+      "months": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7
+      ],
+      "range": {
+       "first": 0,
+       "last": 7
+      },
+      "scenario": "FC",
+      "value": 0
+     }
+    },
+    "perScenario": {
+     "AC": 90000000,
+     "AC2": null,
+     "FC": 90000000,
+     "FC2": null,
+     "PL": 154000000,
+     "PL2": null,
+     "PP": 209000000
+    },
+    "reference": 90000000,
+    "referenceParts": [
+     {
+      "months": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7
+      ],
+      "range": {
+       "first": 0,
+       "last": 7
+      },
+      "scenario": "FC",
+      "value": 0
+     },
+     {
+      "months": [
+       8,
+       9,
+       10,
+       11
+      ],
+      "range": {
+       "first": 8,
+       "last": 11
+      },
+      "scenario": "FC",
+      "value": 90000000
+     }
+    ],
+    "target": 180000000
+   },
+   "unit": "USD",
+   "warnings": [],
+   "year": "2025",
+   "yearUnchecked": false
+  },
+  "cells": null,
+  "charts": [],
+  "tables": null
+ }
+}
