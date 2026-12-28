@@ -96,8 +96,12 @@ def test_model(name):
             cell = by_name.get(shown["cell"])
             if cell is None:
                 found.append(f"chart {shown['cell']!r}: no such cell in Python")
-            elif shown["model"] is not None:
-                found += differences(shown["model"], plain(cell.model), f"cell {shown['cell']!r}")
+            else:
+                if shown["model"] is not None:
+                    found += differences(shown["model"], plain(cell.model), f"cell {shown['cell']!r}")
+                # The name of the cell, with the totals after it (the squares are not text)
+                header = " ".join("".join(text for kind, text in chart.cell_header(cell) if kind == "text").split())
+                found += differences(" ".join(shown["header"].split()), header, f"header {shown['cell']!r}")
 
     message = chart.message or next((c.message for c in chart.cells or [] if c.message), None)
     found += differences(expected["message"], message, "message")

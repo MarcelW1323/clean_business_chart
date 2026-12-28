@@ -1,0 +1,534 @@
+"""
+The column chart itself, drawn as the Power BI visual draws it (chartView.ts): the totals on the left (the reference
+and the context, overlapping), the months with their columns and the waterfall, the total on the right (AC + FC) and
+the storytelling variances. Not yet: the 05X style (separate columns, axis names),
+the line after the last closed month, triangles, extra variance charts, ytd columns.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ._canvas import Canvas
+from ._model import TIME_ORDER, ChartModel, MonthPoint, TotalPart
+
+# The colors of the visual (IBCS notation: AC solid dark, PY solid grey, PL outlined, FC hatched)
+TEXT = "#000000"
+TEXT_ON_DARK = "#FFFFFF"
+BACKGROUND = "#FFFFFF"
+DARK = "#404040"
+GREY = "#B0B0B0"
+PREVIOUS_VERSION = "#A6A6A6"
+PREVIOUS_ACTUAL = "#808080"
+LINE = "#C0C0C0"
+ZERO_LINE = "#000000"
+GOOD = "#90EE90"
+BAD = "#FF0000"
+SELECTED = "#0064FF"
+HALO = 0.6
+WATERFALL_HALO = 0.75
+HATCH_SPACING = 5
+# The line of a hatch pattern lies on the edge of its tile in the visual: only its half inside is drawn
+HATCH_LINE = HATCH_SPACING / 4
+
+
+@dataclass
+class Style:
+    fill: str | None
+    stroke: str
+    hatch: tuple[str, float, float] | None = None   # color, spacing, line width
+    inner_text: str = TEXT
+
+
+def scenario_style(scenario: str, plan_fill: str = BACKGROUND) -> Style:
+    """The IBCS notation of a scenario"""
+    if scenario == "AC":
+        return Style(DARK, DARK, inner_text=TEXT_ON_DARK)
+    if scenario == "AC2":
+        return Style(PREVIOUS_ACTUAL, PREVIOUS_ACTUAL, inner_text=TEXT_ON_DARK)
+    if scenario == "FC":
+        return Style(BACKGROUND, DARK, (DARK, HATCH_SPACING, HATCH_LINE))
+    if scenario == "FC2":
+        return Style(BACKGROUND, PREVIOUS_VERSION, (PREVIOUS_VERSION, 9, 1.25))
+    if scenario == "PL":
+        return Style(plan_fill, DARK)
+    if scenario == "PL2":
+        return Style(BACKGROUND, PREVIOUS_VERSION)
+    return Style(GREY, GREY)   # PP
+
+
+@dataclass
+class Layout:
+    unit: float
+    left_total: float
+    left_offset: float
+    month_start: float
+    right_total: float
+    delta: float
+    delta_context: float
+    delta_slots: list[float]
+    total_bar_width: float
+    slot: float
+    column_width: float
+    column_shift: float
+    delta_bar_width: float
+
+
+def layout(width: float, has_two_left: bool, delta_count: int, size: float, right: dict, left: dict, month_count: int = 12) -> Layout:
+    """
+    The horizontal layout in units (one unit is the width of a month); the names next to the columns and the numbers of
+    the storytelling variances get their measured width in pixels (grouped left totals, names beside the columns)
+    """
+    slot_factor = 1 if month_count == 12 else 1.1
+    period_units = month_count * slot_factor
+    delta_bar = 0.3
+    left_label = {"px": left["names_px"] + 4 if left["names_px"] > 0 else 0, "u": 0}
+    left_slot = 1.3
+    ref_names_px = left["front_names_px"] + 8 if left["front_names_px"] > 0 else 0
+    ref_label = {"px": ref_names_px, "u": 0.1} if ref_names_px > 0 else {"px": max(6, size * 0.5), "u": 0.15}
+    gap_right = {"px": 0, "u": 0.4}
+    right_slot = 1.3
+    part_label = {"px": 4 + right["part_names_px"] + right["gap_px"], "u": 0}
+    delta_slot_px = [4 + (right["delta_labels_px"][k] if k < len(right["delta_labels_px"]) else size * 3.6) + right["gap_px"]
+                     for k in range(delta_count)]
+
+    def unit_for(extra_px: float) -> float:
+        fixed_px = left_label["px"] + ref_label["px"] + gap_right["px"] + part_label["px"] + sum(delta_slot_px) + extra_px
+        units = left_label["u"] + left_slot + ref_label["u"] + 12 + gap_right["u"] + right_slot + part_label["u"] + delta_count * delta_bar
+        return max(1, (width - fixed_px) / units)
+
+    unit = unit_for(0)
+    # The texts under the left-most total column must stay inside the visual
+    first_center_u = left_slot / 2 - (0.125 if has_two_left else 0)
+    for _ in range(3):
+        if left_label["px"] + first_center_u * unit >= left["under_half_px"] + 2:
+            break
+        left_label["px"] = left["under_half_px"] + 2 - first_center_u * unit
+        unit = unit_for(0)
+    left_total = left_label["px"] + (left_label["u"] + left_slot / 2) * unit
+    month_start = left_total + (left_slot / 2 + ref_label["u"]) * unit + ref_label["px"]
+    right_total = month_start + (period_units + gap_right["u"] + right_slot / 2) * unit + gap_right["px"]
+    delta = right_total + (right_slot / 2) * unit + part_label["px"]
+    column_part = 0.65
+    total_bar_width = column_part * 1.21 * unit
+    slots = []
+    x = delta
+    for k in range(delta_count):
+        slots.append(x)
+        x += delta_bar * unit + delta_slot_px[k]
+    return Layout(unit, left_total, 0.125 * unit, month_start, right_total, delta, slots[-1], slots, total_bar_width,
+                  slot_factor * unit, column_part * slot_factor * unit, 0.125 * column_part * slot_factor * unit, 0.15 * unit)
+
+
+def month_solid_part(m: MonthPoint) -> float:
+    """The part of the variance of a month that comes from the actuals alone (solid; the rest is hatched)"""
+    delta = m.delta or 0
+    if m.actual_part is None:
+        return 0 if m.base_scenario == "FC" else delta
+    if m.base is not None and m.actual_part >= m.base:
+        return delta
+    return max(0, min(delta, m.actual_part - (m.reference or 0))) if delta > 0 else 0
+
+
+class ColumnDrawing:
+    """One extended chart in the area (x, y, width, height) of the canvas"""
+
+    def __init__(self, chart, canvas: Canvas, x: float, y: float, width: float, height: float, size: float, model: ChartModel | None = None,
+                 month_width: float | None = None, main_size: float | None = None):
+        self.chart = chart
+        # The month names follow the width of the whole visual (or of the small multiple) and the text size of the visual
+        self.month_width = month_width if month_width is not None else canvas.width - 16
+        self.main_size = main_size or size
+        # What the last drawing needed and where it put its axis (small multiples: one scale, the scaling indicator)
+        self.last_scale: dict | None = None
+        self.geometry: dict | None = None
+        self.value_labels = True
+        self.c = canvas
+        self.ox, self.oy = x, y
+        self.width, self.height = width, height
+        self.size = size
+        self.model = model or chart.model
+        self.formatter = chart._formatter
+        self.plan_fill = "#F8F8F8" if self.model.comparison.key == "PL_PL2" else BACKGROUND
+
+    # ---- drawing in the coordinates of the chart ----
+
+    def rect(self, x, y, w, h, **kw):
+        return self.c.rect(self.ox + x, self.oy + y, w, h, **kw)
+
+    def line(self, x1, y1, x2, y2, color, width=1.5, z=1):
+        self.c.line(self.ox + x1, self.oy + y1, self.ox + x2, self.oy + y2, color, width, z=z)
+
+    def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5):
+        return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z)
+
+    def name_text(self, x, y, value, anchor):
+        """A scenario name next to a column; more words on more lines, centered around y"""
+        words = value.split()
+        line_height = self.size * 1.15
+        for i, word in enumerate(words):
+            self.text(x, y - (len(words) - 1) / 2 * line_height + i * line_height, word, anchor, "middle")
+
+    def styled_rect(self, x, w, y1, y2, style: Style, z=2):
+        top, height = min(y1, y2), max(1, abs(y1 - y2))
+        w = max(1, w)
+        if style.hatch:
+            color, spacing, line = style.hatch
+            self.c.hatch(self.ox + x, self.oy + top, w, height, color, spacing, line, background=style.fill, z=z)
+            self.rect(x, top, w, height, stroke=style.stroke, line=1.5, z=z)
+        else:
+            self.rect(x, top, w, height, fill=style.fill, stroke=style.stroke, line=1.5, z=z)
+
+    def bar(self, x, w, start, end, scenario):
+        self.styled_rect(x, w, self.y(start), self.y(end), scenario_style(scenario, self.plan_fill))
+
+    def delta_bar_at(self, x, w, y1, y2, delta, hatched):
+        good = (delta >= 0) == self.chart.settings.positive_is_good
+        color = GOOD if good else BAD
+        style = Style(BACKGROUND, color, (color, HATCH_SPACING, HATCH_LINE)) if hatched else Style(color, color)
+        self.styled_rect(x, w, y1, y2, style, z=3)
+
+    def delta_bar(self, x, w, start, end, hatched):
+        self.delta_bar_at(x, w, self.y(start), self.y(end), end - start, hatched)
+
+    def h_line(self, x1, x2, value):
+        self.line(x1, self.y(value), x2, self.y(value), LINE, 1.5, z=1)
+
+    def column_number(self, x0, y0, width, height, value, dark):
+        """A number inside a part of a column: white on dark, else black on a light box; one size smaller, or none"""
+        for size in (self.size, self.size * 0.9):
+            digits = size * 0.72
+            if digits + 2 * 2 + 2 > height:
+                continue
+            text_width = self.c.measure(value, size)
+            if text_width > width:
+                continue
+            if not dark:
+                self.rect(x0 - text_width / 2 - 2, y0 - digits / 2 - 2, text_width + 4, digits + 4, fill=BACKGROUND, alpha=0.7, z=4)
+            self.text(x0, y0 + digits / 2, value, "middle", halo=0, size=size, color=TEXT_ON_DARK if dark else TEXT)
+            return
+
+    # ---- the chart ----
+
+    def draw(self, scale_factor: float | None = None, scaling_indicator: float | None = None, bottom_min: float | None = None) -> None:
+        """
+        The chart; small multiples give a common scale (pixels per unit; never more than fits), the lowest value of a row of the
+        raster (one 0-line per row) and for a total with its own scale the value of its scaling indicator
+        """
+        model = self.model
+        chart = self.chart
+        size = self.size
+        t = model.totals
+        ref = model.comparison.reference
+        context = t.context
+        names = model.names
+        if self.width < 60 or self.height < 60:
+            return
+
+        axis_space = size + 3 + 5
+        plot_height = self.height - axis_space
+        label_space = size + 6
+        values = [0, t.base, t.reference] + ([context.total] if context else [])
+        for m in model.months:
+            values += [m.values[s] for s in model.available if m.values[s] is not None]
+            if m.waterfall_end is not None:
+                values.append(m.waterfall_end)
+        if bottom_min is not None:
+            values.append(bottom_min)
+        y_min, y_max = min(values), max(values)
+        rooms_top, rooms_bottom = label_space, (label_space if y_min < 0 else 0)
+
+        def scaled(v):
+            return v / model.multiplier.denominator
+
+        f = self.formatter
+
+        def fmt_detail(v):
+            return f.value(None if v is None else scaled(v), model.decimals.details)
+
+        def fmt_total(v):
+            return f.value(scaled(v), model.decimals.totals)
+
+        def fmt_detail_delta(v):
+            return f.delta(None if v is None else scaled(v), model.decimals.details)
+
+        def fmt_total_delta(v):
+            return f.delta(scaled(v), model.decimals.totals)
+
+        show_totals = model.comparison_available
+        left_columns = [{"scenario": ref, "total": t.reference, "parts": t.reference_parts or [TotalPart(ref, t.reference)]}]
+        if context:
+            left_columns.append({"scenario": context.scenario, "total": context.total, "parts": [TotalPart(context.scenario, context.total)]})
+        left_columns.sort(key=lambda c: TIME_ORDER.index(c["scenario"]))
+        back = left_columns[0] if len(left_columns) == 2 else None
+        front = left_columns[-1]
+
+        def part_name(part: TotalPart) -> str:
+            if part.range:
+                months = part.months or list(range(part.range["first"], part.range["last"] + 1))
+                return f"{names[part.scenario]} {chart.range_label(months)}"
+            return names[part.scenario]
+
+        def measure(value):
+            return self.c.measure(value, size)
+
+        gap_px = measure("\u00a0\u00a0\u00a0")
+
+        def longest_word_px(value: str) -> float:
+            return max([0] + [measure(w) for w in value.split()])
+
+        delta_texts = [fmt_total_delta(t.delta)]
+        if t.parts:
+            delta_texts.append(fmt_total_delta(t.parts.delta))
+        if context:
+            delta_texts.append(fmt_total_delta(context.delta))
+        right_spacing = {"part_names_px": max([0] + [longest_word_px(names[p.scenario]) for p in t.base_parts]),
+                         "delta_labels_px": [measure(v) for v in delta_texts], "gap_px": gap_px}
+
+        def column_names_px(c):
+            return max([0] + [longest_word_px(part_name(p)) for p in c["parts"]]) if c and show_totals else 0
+
+        first_under = [chart.period_label(model)] if show_totals else []
+        left_spacing = {"names_px": column_names_px(back or front), "front_names_px": column_names_px(front) if back else 0,
+                        "under_half_px": max([0] + [measure(v) for v in first_under]) / 2}
+        delta_count = 1 + (1 if t.parts else 0) + (1 if context else 0)
+        lay = layout(self.width, context is not None, delta_count, size, right_spacing, left_spacing, len(model.months))
+        self.lay = lay
+        show_value_labels = lay.unit >= size * 1.9
+        self.value_labels = show_value_labels
+        show_axis_labels = lay.unit >= size * 0.9
+        cw = lay.column_width
+
+        def month_center(i):
+            return lay.month_start + (i + 0.5) * lay.slot
+
+        months_end = lay.month_start + len(model.months) * lay.slot
+        domain_max = y_min + 1 if y_max == y_min else y_max
+        plot_bottom = plot_height - rooms_bottom
+        own_factor = max(0, (plot_bottom - rooms_top) / (domain_max - y_min))
+        factor = min(own_factor, scale_factor) if scale_factor is not None else own_factor
+        self.factor, self.own_factor, self.y_min, self.domain_max = factor, own_factor, y_min, domain_max
+        # The height the chart needs at a scale f: fixed_px + units * f
+        units = domain_max - y_min
+        self.last_scale = {"factor": own_factor, "value_max": domain_max, "bottom_min": y_min, "units": units,
+                           "fixed_px": self.height - units * own_factor}
+        self.y = lambda v: plot_bottom - (v - y_min) * factor
+
+        def end_label(x, start, end, value):
+            if end >= start:
+                self.text(x, self.y(max(start, end)) - 4, value)
+            else:
+                self.text(x, self.y(min(start, end)) + 4, value, "middle", "hanging")
+
+        offset = lay.left_offset if len(left_columns) == 2 else 0
+        back_x = lay.left_total - offset - lay.total_bar_width / 2
+        front_x = lay.left_total + offset - lay.total_bar_width / 2
+
+        def left_x(s):
+            return back_x if back and back["scenario"] == s else front_x
+
+        ref_x = left_x(ref)
+
+        def left_column(c, x, side):
+            stack_bottom = 0
+            for k, part in enumerate(c["parts"]):
+                top = stack_bottom + part.value
+                self.bar(x, lay.total_bar_width, stack_bottom, top, part.scenario)
+                if k > 0 and part.scenario == c["parts"][k - 1].scenario and part.scenario != "PL":
+                    self.line(x, self.y(stack_bottom), x + lay.total_bar_width, self.y(stack_bottom), BACKGROUND, 1, z=2.5)
+                mid = self.y(stack_bottom + part.value / 2)
+                self.name_text(x - 4 if side == "end" else x + lay.total_bar_width + 4, mid, part_name(part), side)
+                if len(c["parts"]) > 1:
+                    self.column_number(x + lay.total_bar_width / 2, mid, lay.total_bar_width, abs(self.y(stack_bottom) - self.y(top)),
+                                       fmt_total(part.value), part.scenario == "AC")
+                stack_bottom = top
+
+        if show_totals:
+            if back:
+                left_column(back, back_x, "end")
+                left_column(front, front_x, "start")
+            else:
+                left_column(front, front_x, "end")
+            end_label(front_x + lay.total_bar_width / 2, 0, front["total"], fmt_total(front["total"]))
+            if back:
+                front_label_top = self.y(max(0, front["total"])) - 4 - size
+                if self.y(back["total"]) < front_label_top - 2:
+                    self.text(back_x + lay.total_bar_width / 2, self.y(back["total"]) - 4, fmt_total(back["total"]))
+                else:
+                    self.text(front_x - 3, self.y(back["total"]) - 4, fmt_total(back["total"]), "end")
+
+        # ---- the months ----
+        first_step = next((m for m in model.months if m.waterfall_start is not None), None)
+        previous_end = (front_x + lay.total_bar_width, first_step.waterfall_start if first_step else t.reference)
+        two_waterfalls = any(m.ghost_start is not None for m in model.months)
+
+        def month_step(x, m, start, end):
+            # Solid as far as the actuals alone go, the forecast part hatched
+            solid = month_solid_part(m)
+            delta = end - start
+            if solid != 0 and abs(solid) < abs(delta) * (1 - 1e-9):
+                self.delta_bar(x, cw, start, start + solid, False)
+                self.delta_bar(x, cw, start + solid, end, True)
+            else:
+                hatched = True if solid == 0 and delta != 0 else (m.base_scenario == "FC" and m.actual_part is None)
+                self.delta_bar(x, cw, start, end, hatched)
+
+        def waterfall_number(m, center):
+            if not show_value_labels or m.delta is None or m.waterfall_start is None or m.waterfall_end is None:
+                return
+            label = fmt_detail_delta(m.delta)
+            if m.waterfall_end >= m.waterfall_start:
+                self.text(center + lay.column_shift, self.y(m.waterfall_end) - 4, label, halo=WATERFALL_HALO)
+            else:
+                self.text(center + lay.column_shift, self.y(m.waterfall_end) + 4, label, "middle", "hanging", halo=WATERFALL_HALO)
+
+        for i, m in enumerate(model.months):
+            center = month_center(i)
+            month_ref_x = center - lay.column_shift - cw / 2
+            base_x = center + lay.column_shift - cw / 2
+            if m.reference is not None and not m.filled:
+                self.bar(month_ref_x, cw, 0, m.reference, m.reference_scenario or ref)
+            if m.base is not None and m.base_scenario:
+                if m.actual_part is not None and m.actual_part < m.base:
+                    # The running month: the actuals so far, the forecast above them
+                    self.bar(base_x, cw, 0, m.actual_part, "AC")
+                    self.bar(base_x, cw, m.actual_part, m.base, "FC")
+                    if show_value_labels:
+                        middle = center + lay.column_shift
+                        self.column_number(middle, self.y(m.actual_part / 2), cw, abs(self.y(0) - self.y(m.actual_part)), fmt_detail(m.actual_part), True)
+                        if m.forecast_part is not None:
+                            self.column_number(middle, self.y((m.actual_part + m.base) / 2), cw, abs(self.y(m.actual_part) - self.y(m.base)),
+                                               fmt_detail(m.forecast_part), False)
+                else:
+                    self.bar(base_x, cw, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario)
+                if show_value_labels:
+                    if m.base >= 0:
+                        self.text(center + lay.column_shift, self.y(m.base) - 4, fmt_detail(m.base))
+                    else:
+                        self.text(center + lay.column_shift, self.y(m.base) + 4, fmt_detail(m.base), "middle", "hanging")
+            second_waterfall = two_waterfalls and m.ghost_start is None
+            if not second_waterfall and m.delta is not None and m.waterfall_start is not None and m.waterfall_end is not None:
+                self.h_line(previous_end[0], base_x, previous_end[1])
+                month_step(base_x, m, m.waterfall_start, m.waterfall_end)
+                waterfall_number(m, center)
+                previous_end = (base_x + cw, m.waterfall_end)
+
+        # ---- the right total, stacked by part (e.g. AC + FC) ----
+        right_x = lay.right_total - lay.total_bar_width / 2
+        if two_waterfalls:
+            # The first waterfall runs on to the total; the second from the whole reference, the realized months transparent
+            if show_totals:
+                self.h_line(previous_end[0], right_x, previous_end[1])
+            previous_end = (ref_x + lay.total_bar_width, t.reference)
+            for i, m in enumerate(model.months):
+                base_x = month_center(i) + lay.column_shift - cw / 2
+                if m.ghost_start is not None and m.ghost_end is not None and m.delta is not None:
+                    self.h_line(previous_end[0], base_x, previous_end[1])
+                    self.c.opacity = 0.25
+                    month_step(base_x, m, m.ghost_start, m.ghost_end)
+                    self.c.opacity = 1.0
+                    previous_end = (base_x + cw, m.ghost_end)
+                elif m.delta is not None and m.waterfall_start is not None and m.waterfall_end is not None:
+                    self.h_line(previous_end[0], base_x, previous_end[1])
+                    month_step(base_x, m, m.waterfall_start, m.waterfall_end)
+                    waterfall_number(m, month_center(i))
+                    previous_end = (base_x + cw, m.waterfall_end)
+        if show_totals:
+            if model.compared_month_count > 0:
+                self.h_line(previous_end[0], right_x, previous_end[1])
+            stack_bottom = 0
+            for part in t.base_parts:
+                top = stack_bottom + part.value
+                self.bar(right_x, lay.total_bar_width, stack_bottom, top, part.scenario)
+                mid = self.y(stack_bottom + part.value / 2)
+                self.name_text(right_x + lay.total_bar_width + 4, mid, names[part.scenario], "start")
+                if len(t.base_parts) > 1:
+                    self.column_number(lay.right_total, mid, lay.total_bar_width, abs(self.y(stack_bottom) - self.y(top)),
+                                       fmt_total(part.value), part.scenario == "AC")
+                stack_bottom = top
+            end_label(lay.right_total, 0, t.base, fmt_total(t.base))
+
+            # The storytelling variances: from the reference total to the base total (and the actual parts, the context)
+            self.h_line(ref_x + lay.total_bar_width, lay.delta + lay.delta_bar_width, t.reference)
+            self.h_line(right_x + lay.total_bar_width, lay.delta + lay.delta_bar_width, t.target)
+            self.delta_bar(lay.delta, lay.delta_bar_width, t.reference, t.target, False)
+            self.text(lay.delta + lay.delta_bar_width + 4, self.y((t.reference + t.target) / 2), fmt_total_delta(t.delta), "start", "middle")
+            if t.parts:
+                slot = lay.delta_slots[1]
+                self.h_line(ref_x + lay.total_bar_width, slot + lay.delta_bar_width, t.parts.reference.value)
+                self.h_line(right_x + lay.total_bar_width, slot + lay.delta_bar_width, t.parts.base.value)
+                self.delta_bar(slot, lay.delta_bar_width, t.parts.reference.value, t.parts.base.value, False)
+                self.text(slot + lay.delta_bar_width + 4, self.y((t.parts.reference.value + t.parts.base.value) / 2),
+                          fmt_total_delta(t.parts.delta), "start", "middle")
+            if context:
+                self.h_line(left_x(context.scenario) + lay.total_bar_width, lay.delta_context + lay.delta_bar_width, context.total)
+                self.h_line(right_x + lay.total_bar_width, lay.delta_context + lay.delta_bar_width, context.target)
+                self.delta_bar(lay.delta_context, lay.delta_bar_width, context.from_, context.to, False)
+                self.text(lay.delta_context + lay.delta_bar_width + 4, self.y((context.from_ + context.to) / 2), fmt_total_delta(context.delta),
+                          "start", "middle")
+
+        # ---- small multiples, the total with its own scale: the scaling indicator (IBCS) ----
+        # A blue band from 0 to the value that fills the other charts, a line at that value and the value under it; from
+        # before the left total columns to after the names next to the right total
+        indicator_left = min(back_x, front_x) - 0.225 * lay.unit if show_totals else lay.month_start - 0.2 * lay.unit
+        self.geometry = {"zero_y": self.y(0), "indicator_left": indicator_left,
+                         "last_top": (lay.right_total + lay.total_bar_width / 2, self.y(t.base), t.base) if t.base > 0 else None}
+        if scaling_indicator is not None and scaling_indicator > 0:
+            indicator_y = self.y(scaling_indicator)
+            self.geometry["indicator_y"] = indicator_y
+            names_width = max([0] + [measure(names[p.scenario]) for p in t.base_parts]) if show_totals else 0
+            right = lay.right_total + lay.total_bar_width / 2 + (4 + names_width + 4 if names_width > 0 else 0.225 * lay.unit)
+            self.rect(indicator_left, min(indicator_y, self.y(0)), right - indicator_left, abs(self.y(0) - indicator_y),
+                      fill=SELECTED, alpha=0.2, z=0.5)
+            self.line(indicator_left, indicator_y, right, indicator_y, SELECTED, 1.5, z=1)
+            self.text(right, indicator_y + 3, fmt_total(scaling_indicator), "end", "hanging", color=SELECTED, weight="bold")
+
+        # ---- the zero lines ----
+        baseline_y = self.y(0)
+        overhang = 0.225 * lay.unit
+        self.line(lay.month_start, baseline_y, months_end, baseline_y, ZERO_LINE, 1.5, z=6)
+        if show_totals:
+            self.line(back_x - overhang, baseline_y, front_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
+            self.line(right_x - overhang, baseline_y, right_x + lay.total_bar_width + overhang, baseline_y, ZERO_LINE, 1.5, z=6)
+
+        # ---- under the axis: the months and the periods ----
+        line1 = plot_height + size + 3
+        if show_axis_labels:
+            labels = chart.month_labels(self.month_width, self.main_size)
+            for i, m in enumerate(model.months):
+                self.text(month_center(i) + lay.column_shift, line1, labels[m.index], halo=0)
+            if show_totals:
+                self.text(lay.left_total, line1, chart.period_label(model), halo=0)
+                self.text(lay.right_total, line1, chart.period_label(model), halo=0)
+
+        # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
+        if chart.settings.reference_numbers and show_value_labels:
+            for i, m in enumerate(model.months):
+                r = m.reference
+                if r is None or m.filled:
+                    continue
+                base = m.base or 0
+                up = r > 0
+                if (r <= max(0, base)) if up else (r >= min(0, base)):
+                    continue
+                x = month_center(i) - lay.column_shift
+                yy = self.y(r) - 4 if up else self.y(r) + 4
+                baseline = "alphabetic" if up else "hanging"
+                box = self.c.text_box(self.ox + x, self.oy + yy, fmt_detail(r), size, "middle", baseline)
+                if self.c.is_free(box, self.ox, self.oy, self.ox + self.width, self.oy + self.height):
+                    self.text(x, yy, fmt_detail(r), "middle", baseline)
+
+
+def draw_body(chart, canvas: Canvas, x: float, y: float, width: float, height: float, size: float) -> float:
+    """Draws the chart in its area; returns how far its leftmost element is from x (the title lines up with it)"""
+    if chart.cells is not None:
+        from ._multiples import draw_multiples
+        draw_multiples(chart, canvas, x, y, width, height, size)
+        return 0.0
+    if chart.view == "values":
+        from ._draw_values import ValuesDrawing
+        ValuesDrawing(chart, canvas, x, y, width, height, size).draw()
+        return 0.0
+    canvas.mark_left()
+    ColumnDrawing(chart, canvas, x, y, width, height, size).draw()
+    return max(0.0, canvas.left_edge - x) if canvas.left_edge != float("inf") else 0.0

@@ -41,8 +41,8 @@ testpaths = ["tests"]
 
 # The style check covers the new code only; the classic code stays as it is
 [tool.ruff]
-line-length = 140
-include = ["clean_business_chart/next/**/*.py", "clean_business_chart/classic.py", "tests/next/**/*.py"]
+line-length = 160
+include = ["clean_business_chart/next/**/*.py", "clean_business_chart/classic.py", "tests/next/**/*.py", "tools/**/*.py"]
 # Made from the texts of the Power BI visual
 extend-exclude = ["clean_business_chart/next/_strings.py"]
 

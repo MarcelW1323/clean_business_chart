@@ -2,8 +2,9 @@
 The column chart of the new generation: ``cbc.next.ColumnChart``. It follows the Power BI column chart of Clean
 Business Chart: the same comparisons, numbers, texts and small multiples.
 
-In this version it computes everything (``chart.model``, ``chart.cells``, ``chart.title``, ``chart.table``); drawing
-follows in the next step.
+It computes everything (``chart.model``, ``chart.cells``, ``chart.title``, ``chart.table``) and draws the chart:
+``chart.save("chart.png")``, ``chart.show()``, or the picture itself in Jupyter. The views: the extended chart
+(``view="chart"``) and the values (``view="values"``, the default of small multiples).
 """
 
 from __future__ import annotations
@@ -49,6 +50,22 @@ class MultipleCell:
         return f"{self.rank}. {name}" if self.rank is not None else name
 
 
+EXAMPLE = {
+    "PY": [14, 16, 14, 17, 19, 17, 19, 22, 16, 17, 16, 22],
+    "PL": [11, 10, 10, 10, 10, 10, 15, 14, 15, 15, 15, 19],
+    "AC": [15, 13, 16, 7, 5, 6, 17, 11, None, None, None, None],
+    "FC": [None, None, None, None, None, None, None, None, 26, 22, 13, 29],
+}
+
+
+def example_data(year: object = None) -> pd.DataFrame:
+    """The example of the visual (the data of the classic column chart), in millions, in the current year"""
+    year = int(year) if year is not None else dt.date.today().year
+    frame = {"Year": [year] * 12, "Month": list(range(1, 13))}
+    frame.update({s: [None if v is None else v * 1e6 for v in values] for s, values in EXAMPLE.items()})
+    return pd.DataFrame(frame)
+
+
 def parse_date(value: object) -> dt.date | None:
     """A date: a date, a date text, or YYYYMMDD as a number or a text (20261011)"""
     if value is None:
@@ -86,13 +103,24 @@ class ColumnChart:
     names, e.g. ``{"Omzet": "AC"}``. The other parameters are those of ColumnSettings.
     """
 
-    def __init__(self, data: pd.DataFrame, columns: dict[str, str] | None = None, **settings):
+    def __init__(self, data: pd.DataFrame | None = None, columns: dict[str, str] | None = None, **settings):
         self.settings = ColumnSettings(**settings)
         s = self.settings
+        # Without data: the example of the visual (with the CBC logo and "Example" over it)
+        self.example = data is None
+        if self.example:
+            data, columns = example_data(s.year), None
         self._data = Data(data, columns, s.multiples)
         self._formatter = NumberFormatter(s.language)
-        whole = read_input(self._data, s.year, s.last_closed_month)
+        if self.example:
+            # The example has no field names: its measure is "Net sales" ("Netto-omzet")
+            self._data.field_names = {scenario: self._text("Example_Measure") for scenario in self._data.field_names}
+        whole = read_input(self._data, None if self.example else s.year, s.last_closed_month)
         self.model: ChartModel = build_model(whole, self._options())
+        # The unit: from the Unit column of the data, else from the parameter; never empty
+        self.unit = self.model.data_unit or (s.unit or "").strip() or ("USD" if self.example else "")
+        if not self.unit:
+            raise ValueError("unit is missing: give unit='EUR' (or a Unit column in the data)")
         self._labels: list[str] = []
         self._years = False
         if s.multiples:
@@ -140,8 +168,7 @@ class ColumnChart:
         return f"{self.base_text()} {self._text('Title_Versus')} {self.reference_text()}"
 
     def _unit_text(self) -> str:
-        unit = self.model.data_unit or (self.settings.unit or "").strip()
-        return self.model.multiplier.symbol + unit
+        return self.model.multiplier.symbol + self.unit
 
     def _title_period(self) -> str | None:
         """"2026", or "2026-01..2026-08" when not all months take part"""
@@ -149,6 +176,35 @@ class ColumnChart:
         if not model.year or model.period.complete or not model.comparison_available:
             return model.year
         return f"{model.year}-{model.period.first + 1:02d}..{model.year}-{model.period.last + 1:02d}"
+
+    def month_labels(self, visual_width: float, size: float) -> list[str]:
+        """The month names under the columns: three letters, or one when a month is too narrow (or when chosen)"""
+        long = MONTHS[self.settings.language]
+        fits = visual_width / 20 >= size * 2.2
+        return list(long) if self.settings.month_labels == "3" and fits else [name[0] for name in long]
+
+    def period_label(self, model: ChartModel | None = None) -> str:
+        """Under the totals: the year, or "Jan..Aug" when not all months take part"""
+        model = model or self.model
+        long = MONTHS[self.settings.language]
+        if not model.period.complete:
+            return f"{long[model.period.first]}..{long[model.period.last]}"
+        return model.year or self._text("Table_Total")
+
+    def range_label(self, months: list[int]) -> str:
+        """The months of a part of a split column: "1..8", "01..08" or "Jan..Aug"; runs joined with "+" (1..6+9..12)"""
+        style = self.settings.part_labels
+
+        def name(index: int) -> str:
+            return str(index + 1) if style == "short" else f"{index + 1:02d}" if style == "numbers" else MONTHS[self.settings.language][index]
+        ordered = sorted(set(months))
+        runs, start = [], 0
+        for i in range(1, len(ordered) + 1):
+            if i == len(ordered) or ordered[i] != ordered[i - 1] + 1:
+                first, last = ordered[start], ordered[i - 1]
+                runs.append(name(first) if first == last else f"{name(first)}..{name(last)}")
+                start = i
+        return "+".join(runs)
 
     def _top_n(self) -> int:
         top_n = self.settings.multiples_top_n
@@ -172,22 +228,39 @@ class ColumnChart:
     def _no_title(self) -> bool:
         return self.settings.title_layout == "none"
 
-    def _title_lines(self) -> list[str]:
-        """The title: organization (Top N, filter), the measure in its unit (sorting), the period and the comparison"""
+    def title_lead(self) -> str:
+        """The start of the first title line: the organization, with "Top N" when not all small multiples are shown"""
+        top_n = self._top_n()
+        organization = (self.settings.organization or "").strip() or (self._text("Example_Organization") if self.example else "")
+        return " – ".join(t for t in [organization, self._text("Title_TopN", str(top_n)) if top_n else ""] if t)
+
+    def title_parts(self, filter_text: str | None = None) -> list[list[tuple[str, bool]]]:
+        """
+        The title lines as parts (text, bold): the organization (Top N, after a comma the filter), the measure (bold) in
+        its unit (with the sorting), the period and the comparison. Empty lines are left out; one line joins them.
+        """
         if self._no_title():
             return []
         s = self.settings
-        top_n = self._top_n()
-        first = " – ".join(t for t in [(s.organization or "").strip(), self._text("Title_TopN", str(top_n)) if top_n else ""] if t)
-        first = ", ".join(t for t in [first, (s.filter_text or "").strip()] if t)
+        filter_text = (s.filter_text or "").strip() if filter_text is None else filter_text
+        first = ", ".join(t for t in [self.title_lead(), filter_text] if t)
         unit = self._unit_text()
         sorted_by = self._sorted_by_text()
-        measure = (s.measure or "").strip() or self.model.measure_name
-        measure_line = measure + (f" {self._text('Title_In')} {unit}" if unit else "") + (f" ({sorted_by})" if sorted_by else "")
+        measure = (s.measure or "").strip() or (self._text("Example_Measure") if self.example else self.model.measure_name)
+        rest = (f" {self._text('Title_In')} {unit}" if unit else "") + (f" ({sorted_by})" if sorted_by else "")
         comparison = (self.base_text() if self.view == "values" else self.comparison_text()) if self.model.comparison_available else None
         period_line = " ".join(t for t in [self._title_period(), comparison] if t)
-        lines = [line for line in (first, measure_line, period_line) if line]
-        return [" | ".join(lines)] if s.title_layout == "one" else lines
+        candidates = ([(first, False)], [(measure, True), (rest, False)], [(period_line, False)])
+        lines = [line for line in candidates if "".join(text for text, _ in line)]
+        if s.title_layout == "one":
+            joined: list[tuple[str, bool]] = []
+            for i, line in enumerate(lines):
+                joined += ([(" | ", False)] if i else []) + line
+            return [joined]
+        return lines
+
+    def _title_lines(self) -> list[str]:
+        return ["".join(text for text, _ in line) for line in self.title_parts()]
 
     def _notes(self) -> list[str]:
         """The notes under the chart"""
@@ -218,11 +291,18 @@ class ColumnChart:
         return f"{date.day:02d}-{month}-{date.year}"
 
     def _footnote_lines(self) -> list[str]:
-        """The footnote (with the data date for &D&), a note on a spread annual plan, and without a title the filter"""
+        return self.footnote_lines(False)
+
+    def footnote_lines(self, filter_shortened: bool) -> list[str]:
+        """
+        The footnote (with the data date for &D&), a note on a spread annual plan, and the whole filter when it is
+        shortened in the title ("* ...") or when there is no title
+        """
         s = self.settings
         text = (s.footnote or "").strip().replace("&D&", self._data_date_text())
         notes = [self._text("Note_PlanSpread", self.name("PL"))] if self.model.plan_spread else []
-        filter_line = (s.filter_text or "").strip() if self._no_title() else ""
+        filter_text = (s.filter_text or "").strip()
+        filter_line = filter_text if self._no_title() else f"* {filter_text}" if filter_shortened and filter_text else ""
         lines = [line for line in [text, *notes, filter_line] if line]
         return lines if lines or not s.footnote_reserve else ["\u00a0"]
 
@@ -280,6 +360,23 @@ class ColumnChart:
         self._check_aggregate(cells)
         return cells
 
+    def cell_header(self, cell: MultipleCell) -> list[tuple[str, str]]:
+        """
+        The name of a small multiple, with the totals of the values after it ("Product A – Totals: ▨ 90 ■ 90") when they go in
+        the title: pieces ("text", text) and ("swatch", scenario)
+        """
+        model = cell.model
+        if self.settings.multiples_totals != "title" or self.view != "values" or cell.message or model is None or model.error:
+            return [("text", cell.shown_name)]
+        from ._draw_values import total_items
+        items = total_items(model)
+        pieces: list[tuple[str, str]] = [("text", f"{cell.shown_name} \u2013 {self._text('SmallMultiples_Totals')}" if items else cell.shown_name)]
+        for k, (scenario, value) in enumerate(items):
+            # Between two totals about three spaces, so each square clearly goes with the number after it
+            pieces += [("text", " " if k == 0 else "\u00a0\u00a0 "), ("swatch", scenario),
+                       ("text", "\u00a0" + self._formatter.value(value / model.multiplier.denominator, model.decimals.totals))]
+        return pieces
+
     def _check_aggregate(self, cells: list[MultipleCell]) -> None:
         """The total or the average only when every month has the same scenarios in all charts"""
         aggregate = next((c for c in cells if c.grey), None)
@@ -319,11 +416,56 @@ class ColumnChart:
         } for m in self.model.months]
         return pd.DataFrame(rows)
 
-    def show(self) -> None:
-        raise NotImplementedError("Drawing the new column chart comes in the next version; chart.table shows the numbers")
+    def draw(self, resolution: tuple[int, int] | None = None):
+        """The picture (a matplotlib figure is in .figure) at the resolution of the settings, or the one given"""
+        from ._canvas import Canvas
+        from ._render import render
+        canvas = Canvas.for_resolution(resolution or self.settings.resolution)
+        render(self, canvas)
+        return canvas
 
-    def save(self, filename: str) -> None:
-        raise NotImplementedError("Drawing the new column chart comes in the next version; chart.table shows the numbers")
+    def draw_layout(self, width: float, height: float, scale: float = 1):
+        """The picture made at a layout of its own size (the gallery: the size of a Power BI preview)"""
+        from ._canvas import Canvas
+        from ._render import render
+        canvas = Canvas(width, height, scale)
+        render(self, canvas)
+        return canvas
+
+    @property
+    def figure(self):
+        """The matplotlib figure of the chart"""
+        return self.draw().figure
+
+    def save(self, filename, resolution: tuple[int, int] | None = None) -> None:
+        """Saves the chart: .png in the resolution (default that of the settings), .svg and .pdf as vectors"""
+        self.draw(resolution).save(filename)
+
+    def show(self) -> None:
+        """Shows the chart: in Jupyter in the notebook, else in a window of matplotlib"""
+        png = self._repr_png_()
+        try:
+            from IPython import get_ipython
+            from IPython.display import Image, display
+            if get_ipython() is not None:
+                display(Image(data=png))
+                return
+        except ImportError:
+            pass
+        import io
+
+        import matplotlib.image as mpimg
+        import matplotlib.pyplot as plt
+        picture = mpimg.imread(io.BytesIO(png))
+        window = plt.figure(figsize=(picture.shape[1] / 100, picture.shape[0] / 100), dpi=100)
+        window.figimage(picture)
+        plt.show()
+
+    def _repr_png_(self) -> bytes:
+        import io
+        buffer = io.BytesIO()
+        self.draw().save(buffer, format="png")
+        return buffer.getvalue()
 
     def __repr__(self) -> str:
         t = self.model.totals

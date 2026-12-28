@@ -9,4 +9,4 @@ dist/
 .ruff_cache/
 
 # The gallery is made locally (it shows the private Power BI previews too); the approved pictures are kept
-/gallery/
+/clean_business_chart/gallery/

@@ -51,9 +51,9 @@ def first_value(values: list) -> object:
     return next((v for v in values if v is not None and str(v).strip() != ""), None)
 
 
-def call(case: dict) -> tuple[pd.DataFrame, dict[str, str], dict]:
-    """The data, the translation of its column names and the parameters for ColumnChart"""
-    data = case["data"]
+def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
+    """The data, the translation of its column names and the parameters for ColumnChart (no data: the example)"""
+    data = case["data"] or {"fields": [], "columns": {}}
     settings = case["settings"]
     query = parse_qs(case["query"])
     columns: dict[str, list] = {}
@@ -82,7 +82,7 @@ def call(case: dict) -> tuple[pd.DataFrame, dict[str, str], dict]:
             params["data_date"] = first_value(values)
         elif role == "filterText":
             params["filter_text"] = first_value(values)
-    frame = pd.DataFrame(columns)
+    frame = pd.DataFrame(columns) if case["data"] else None
 
     comparison = settings["comparison"]
     display = settings["display"]
@@ -98,7 +98,8 @@ def call(case: dict) -> tuple[pd.DataFrame, dict[str, str], dict]:
         positive_is_good=comparison["positiveIsGood"],
         period=comparison["period"],
         context=comparison["context"],
-        year=comparison["year"] or None,
+        # The example is in the year it was made in
+        year=(comparison["year"] or None) if case["data"] else case["expected"]["model"]["year"],
         previous_period=comparison["previousPeriod"],
         spread_plan_year=comparison["spreadPlanYear"],
         base_name=comparison.get("estimate1") or None,
@@ -124,7 +125,11 @@ def call(case: dict) -> tuple[pd.DataFrame, dict[str, str], dict]:
         multiples_top_n=sm["topN"],
         multiples_total=sm["totalCell"],
         multiples_rows=sm["rows"],
+        multiples_arrangement=sm["arrangement"],
         blank_name=sm["blankName"] or None,
         multiples_totals=sm["totals"],
+        month_labels=settings["months"]["labelStyle"],
+        part_labels=settings["months"]["partLabels"],
+        reference_numbers=display.get("referenceNumbers", False),
     )
     return frame, renames, params

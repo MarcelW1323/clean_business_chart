@@ -5,6 +5,11 @@
 # Not here: 115 (the switch for small multiples without their field: in Python a missing column is an error).
 
 
+# The example (no data): the chart with the CBC logo and "Example" over it
+01-example-en
+02-example-nl
+30-example-small
+
 # Comparisons, context, periods
 03-acfc-pl
 05-acpl-pl-year

@@ -26,8 +26,19 @@ def test_the_example_of_the_classic_chart():
 
 
 def test_dutch_and_the_previous_year():
-    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, comparison="ACFC_PY", language="nl", measure="Netto-omzet")
-    assert chart.title == ["Netto-omzet in m", "2025 AC&FC t.o.v. PY"]
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, comparison="ACFC_PY", language="nl", measure="Netto-omzet", unit="EUR")
+    assert chart.title == ["Netto-omzet in mEUR", "2025 AC&FC t.o.v. PY"]
+
+
+def test_the_unit_comes_from_the_data_first():
+    frame = data().assign(Unit="CHF")
+    assert cbc.next.ColumnChart(frame, columns={"Omzet": "AC"}, unit="EUR").title[0] == "Omzet in mCHF"
+
+
+@pytest.mark.parametrize("unit", [None, "", "  "])
+def test_a_unit_is_needed(unit):
+    with pytest.raises(ValueError, match="unit is missing"):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit=unit)
 
 
 @pytest.mark.parametrize(("settings", "message"), [
@@ -35,12 +46,66 @@ def test_dutch_and_the_previous_year():
     ({"max_decimals": 3}, "max_decimals must be 0, 1 or 2"),
     ({"names": {"XY": "Budget"}}, "unknown scenario 'XY'"),
     ({"multiples": "Product"}, "no column 'Product'"),
+    ({"resolution": (640, 480)}, "resolution 640x480"),
+    ({"resolution": (9000, 4320)}, "resolution 9000x4320"),
 ])
 def test_clear_messages(settings, message):
     with pytest.raises(ValueError, match=message):
-        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, **settings)
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
 
 
-def test_drawing_comes_later():
-    with pytest.raises(NotImplementedError):
-        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}).show()
+def test_without_data_the_example():
+    chart = cbc.next.ColumnChart(year=2026)
+    assert chart.example
+    assert chart.title == ["CBC-inc", "Net sales in mUSD", "2026 AC&FC vs PL"]
+    assert cbc.next.ColumnChart(language="nl", year=2026).title[1] == "Netto-omzet in mUSD"
+
+
+@pytest.mark.parametrize("resolution", [(1920, 1080), (800, 450), (1080, 1920)])
+def test_the_picture_has_the_resolution(tmp_path, resolution):
+    from PIL import Image
+    path = tmp_path / "chart.png"
+    cbc.next.ColumnChart(resolution=resolution).save(path)
+    assert Image.open(path).size == resolution
+
+
+def products() -> pd.DataFrame:
+    """Two products: B half of A"""
+    a = data().assign(Product="A")
+    b = data().assign(Product="B").assign(**{c: lambda d, c=c: d[c] / 2 for c in ("PY", "PL", "Omzet", "FC")})
+    return pd.concat([a, b], ignore_index=True)
+
+
+@pytest.mark.parametrize("settings", [
+    {"view": "values"},
+    {"multiples": "Product"},
+    {"multiples": "Product", "view": "chart", "multiples_total": "total"},
+    {"multiples": "Product", "multiples_arrangement": "grid", "multiples_total": "average"},
+    {"multiples": "Product", "multiples_totals": "beside"},
+])
+def test_the_values_and_the_small_multiples_are_drawn(tmp_path, settings):
+    from PIL import Image
+    path = tmp_path / "chart.png"
+    chart = cbc.next.ColumnChart(products() if "multiples" in settings else data(), columns={"Omzet": "AC"}, unit="USD", resolution=(800, 450),
+                                 **settings)
+    chart.save(path)
+    assert Image.open(path).size == (800, 450)
+    assert chart.draw().overlapping_texts() == []
+
+
+def test_the_small_multiples_have_one_scale():
+    from clean_business_chart.next._multiples import Multiples
+    chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product")
+    canvas = chart.draw()
+    plan = Multiples(chart, canvas, 26, 80, 1200, 600, 15).plan()
+    a, b = (plan.cells[i] for i in range(2))
+    # B is half of A: its cell needs about half the room for its columns
+    assert a.height > b.height
+    assert {e["scale_factor"] for e in plan.extras.values()} == {plan.extras[0]["scale_factor"]}
+
+
+def test_a_cell_header_with_the_totals():
+    chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product")
+    pieces = chart.cell_header(chart.cells[0])
+    assert pieces[0] == ("text", "A \u2013 Totals:")
+    assert ("swatch", "FC") in pieces and ("swatch", "AC") in pieces
