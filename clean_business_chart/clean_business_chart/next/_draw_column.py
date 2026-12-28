@@ -166,8 +166,9 @@ class ColumnDrawing:
         """A scenario name next to a column; more words on more lines, centered around y"""
         words = value.split()
         line_height = self.size * 1.15
-        for i, word in enumerate(words):
-            self.text(x, y - (len(words) - 1) / 2 * line_height + i * line_height, word, anchor, "middle")
+        with self.c.one_text():
+            for i, word in enumerate(words):
+                self.text(x, y - (len(words) - 1) / 2 * line_height + i * line_height, word, anchor, "middle")
 
     def styled_rect(self, x, w, y1, y2, style: Style, z=2):
         top, height = min(y1, y2), max(1, abs(y1 - y2))
@@ -525,10 +526,14 @@ def draw_body(chart, canvas: Canvas, x: float, y: float, width: float, height: f
         from ._multiples import draw_multiples
         draw_multiples(chart, canvas, x, y, width, height, size)
         return 0.0
-    if chart.view == "values":
-        from ._draw_values import ValuesDrawing
-        ValuesDrawing(chart, canvas, x, y, width, height, size).draw()
-        return 0.0
-    canvas.mark_left()
-    ColumnDrawing(chart, canvas, x, y, width, height, size).draw()
+    canvas.group = "chart"
+    try:
+        if chart.view == "values":
+            from ._draw_values import ValuesDrawing
+            ValuesDrawing(chart, canvas, x, y, width, height, size).draw()
+            return 0.0
+        canvas.mark_left()
+        ColumnDrawing(chart, canvas, x, y, width, height, size).draw()
+    finally:
+        canvas.group = None
     return max(0.0, canvas.left_edge - x) if canvas.left_edge != float("inf") else 0.0

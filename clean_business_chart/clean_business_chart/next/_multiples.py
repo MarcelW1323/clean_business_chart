@@ -411,7 +411,9 @@ class Multiples:
             if self.cells[i].message:
                 self.draw_message(self.cells[i].message, cell)
             else:
+                c.group = i
                 self.render(i, cell.host, plan.extras.get(i, {}), size, canvas=c)
+                c.group = None
         if plan.frame:
             x, y, w, h = plan.frame
             c.rect(x + 0.5, y + 0.5, w - 1, h - 1, stroke=GRID_LINE, line=1, z=7)

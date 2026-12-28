@@ -109,3 +109,47 @@ def test_a_cell_header_with_the_totals():
     pieces = chart.cell_header(chart.cells[0])
     assert pieces[0] == ("text", "A \u2013 Totals:")
     assert ("swatch", "FC") in pieces and ("swatch", "AC") in pieces
+
+
+@pytest.mark.parametrize("suffix, start", [(".png", b"\x89PNG"), (".svg", b"<?xml"), (".pdf", b"%PDF")])
+def test_save_by_the_suffix(tmp_path, suffix, start):
+    path = tmp_path / f"chart{suffix}"
+    cbc.next.ColumnChart(resolution=(800, 450)).save(path)
+    assert path.read_bytes().startswith(start)
+
+
+def test_jupyter_shows_the_picture():
+    import io
+
+    from PIL import Image
+    png = cbc.next.ColumnChart(resolution=(800, 450))._repr_png_()
+    assert Image.open(io.BytesIO(png)).size == (800, 450)
+
+
+def test_show_without_jupyter_opens_a_window(monkeypatch):
+    import matplotlib.pyplot as plt
+    shown = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: shown.append(plt.gcf()))
+    cbc.next.ColumnChart(resolution=(800, 450)).show()
+    assert len(shown) == 1 and tuple(shown[0].get_size_inches() * shown[0].dpi) == (800, 450)
+    plt.close("all")
+
+
+def test_show_in_jupyter_displays_the_picture(monkeypatch):
+    import sys
+    import types
+    displayed = []
+    ipython = types.ModuleType("IPython")
+    ipython.get_ipython = lambda: object()
+    display = types.ModuleType("IPython.display")
+    display.Image = lambda data: ("image", data)
+    display.display = displayed.append
+    monkeypatch.setitem(sys.modules, "IPython", ipython)
+    monkeypatch.setitem(sys.modules, "IPython.display", display)
+    cbc.next.ColumnChart(resolution=(800, 450)).show()
+    assert len(displayed) == 1 and displayed[0][1].startswith(b"\x89PNG")
+
+
+def test_the_figure_is_a_matplotlib_figure():
+    from matplotlib.figure import Figure
+    assert isinstance(cbc.next.ColumnChart(resolution=(800, 450)).figure, Figure)

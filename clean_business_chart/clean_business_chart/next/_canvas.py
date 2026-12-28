@@ -8,6 +8,7 @@ never thinner than one real pixel.
 from __future__ import annotations
 
 import functools
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from matplotlib import patheffects
@@ -22,6 +23,11 @@ DPI = 100
 FONTS = ("Segoe UI", "Arial", "Liberation Sans", "DejaVu Sans")
 MIN_RESOLUTION = (800, 450)
 MAX_RESOLUTION = (7680, 4320)
+# The height of the box the browser gives a text (getBBox: the whole line of the font), above and below the baseline,
+# in sizes: the font of the Power BI previews (Nimbus Sans; Segoe UI in Power BI is about as high). The visual leaves out
+# some numbers where they touch another text by these boxes; with them, Python leaves out the same numbers.
+BROWSER_ASCENT = 1.075
+BROWSER_DESCENT = 0.299
 
 
 @functools.cache
@@ -53,6 +59,9 @@ class TextBox:
     y0: float
     x1: float
     y1: float
+    # Top and bottom of the whole line of the font (ascent and descent), the box the browser gives a text (getBBox)
+    top: float = 0
+    bottom: float = 0
 
 
 class Canvas:
@@ -71,6 +80,10 @@ class Canvas:
         self.ax.set_ylim(height, 0)
         self.ax.set_axis_off()
         self.texts: list[TextBox] = []
+        # Every text per chart (the chart's group: "chart", or the number of a small multiple), as the visual has it in
+        # its svg; the texts around the charts (title, footnote, names) have no group
+        self.group: object = None
+        self.written: dict[object, list[str]] = {}
         self._order = 0
         # The leftmost x of what is drawn since mark_left() (the title lines up with the chart)
         self.left_edge = float("inf")
@@ -181,7 +194,8 @@ class Canvas:
         width = self.measure(text, size, weight)
         base = self.baseline_of(y, size, baseline, weight)
         left = x - {"start": 0, "middle": width / 2, "end": width}[anchor]
-        return TextBox(text, left, base - 0.72 * size, left + width, base + 0.21 * size)
+        return TextBox(text, left, base - 0.72 * size, left + width, base + 0.21 * size,
+                       base - BROWSER_ASCENT * size, base + BROWSER_DESCENT * size)
 
     def text(self, x: float, y: float, text: str, size: float, color: str = "black", anchor: str = "start",
              baseline: str = "alphabetic", weight: str = "normal", style: str = "normal", alpha: float = 1,
@@ -204,6 +218,8 @@ class Canvas:
             edge.set_path_effects([patheffects.withStroke(linewidth=self.points(5), foreground="white")])
         self.ax.text(x, base, text, fontproperties=self.font(size, weight, style), color=color, ha=ha, va=va, alpha=alpha * self.opacity,
                      rotation=rotation, rotation_mode="anchor", zorder=self._z(layer))
+        if self.group is not None:
+            self.written.setdefault(self.group, []).append(text)
         box = self.text_box(x, y, text, size, anchor, baseline, weight)
         if rotation == 0:
             self.left_edge = min(self.left_edge, box.x0)
@@ -211,10 +227,25 @@ class Canvas:
             self.texts.append(box)
         return box.x1 - box.x0
 
+    @contextmanager
+    def one_text(self):
+        """Texts drawn as pieces (more lines) that the visual draws as one text with parts (svg tspans): one text per chart"""
+        written = self.written.setdefault(self.group, [])
+        start = len(written)
+        yield
+        if len(written) > start:
+            written[start:] = ["".join(written[start:])]
+        if self.group is None:
+            self.written.pop(None, None)
+
     def is_free(self, box: TextBox, left: float, top: float, right: float, bottom: float) -> bool:
-        """A text box inside an area and at least 1 pixel away from every text drawn so far"""
-        inside = box.x0 >= left and box.x1 <= right and box.y0 >= top and box.y1 <= bottom
-        return inside and not any(o.x0 < box.x1 + 1 and box.x0 < o.x1 + 1 and o.y0 < box.y1 + 1 and box.y0 < o.y1 + 1 for o in self.texts)
+        """
+        A text inside an area and at least 1 pixel away from every text drawn so far, as the visual checks it (keepIfFree): with
+        the boxes of the browser, as high as the whole line of the font
+        """
+        inside = box.x0 >= left and box.x1 <= right and box.top >= top and box.bottom <= bottom
+        return inside and not any(o.x0 < box.x1 + 1 and box.x0 < o.x1 + 1 and o.top < box.bottom + 1 and box.top < o.bottom + 1
+                                  for o in self.texts)
 
     def overlapping_texts(self) -> list[str]:
         """Pairs of texts that overlap clearly (more than a sliver), as a check of the drawing"""
@@ -243,6 +274,8 @@ class DryCanvas(Canvas):
         self.family = canvas.family
         self._renderer = canvas._renderer
         self.texts = []
+        self.group = None
+        self.written = {}
         self._order = 0
         self.left_edge = float("inf")
         self.opacity = 1.0
