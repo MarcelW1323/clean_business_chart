@@ -317,3 +317,25 @@ def test_the_totals_of_the_combined_view_have_the_comparison_and_the_variance():
     swatches = [value for kind, value in pieces if kind == "swatch"]
     assert [s.scenario for s in swatches[:-1]] == ["PL", "FC", "AC"] and swatches[-1].pattern == "hatched"
     assert pieces[-1] == ("text", "\u00a0+26")
+
+
+# ---- round D: the ytd columns ----
+
+@pytest.mark.parametrize("settings", [{"ytd_color": "blue"}, {"ytd_size": 80}])
+def test_the_ytd_settings_are_checked(settings):
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
+
+
+def test_the_ytd_columns_have_their_names_and_numbers():
+    texts = texts_of(ytd_columns=True, ytd_numbers=True)
+    assert {"AC ytd", "FC ytg"} <= set(texts)
+    # The last ytd column is as high as the total: 180, its number left out where it touches the names
+    assert "28" in texts and "AC ytd" not in texts_of()
+    own = texts_of(ytd_columns=True, ytd_ac_name="Actuals YTD", ytd_fc_name="Forecast YTG")
+    assert {"Actuals YTD", "Forecast YTG"} <= set(own)
+
+
+def test_no_ytd_columns_without_actuals_as_the_base():
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", comparison="PL_PY", ytd_columns=True)
+    assert "AC ytd" not in chart.draw().written["chart"]

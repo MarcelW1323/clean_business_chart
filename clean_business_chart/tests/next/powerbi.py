@@ -149,6 +149,12 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         context_percent=settings["charts"]["contextPercent"],
         panel_storydeltas=settings["charts"]["panelStories"],
         triangles=display["triangles"],
+        ytd_columns=settings["ytd"]["show"],
+        ytd_numbers=settings["ytd"]["showNumbers"],
+        ytd_color=settings["ytd"]["color"],
+        ytd_size=int(settings["ytd"]["size"]),
+        ytd_ac_name=settings["ytd"]["acName"] or None,
+        ytd_fc_name=settings["ytd"]["fcName"] or None,
         highlight_months=[int(m) for m in query.get("select", [""])[0].split(",") if m],
     )
     return frame, renames, params

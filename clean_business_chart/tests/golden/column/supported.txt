@@ -156,3 +156,16 @@
 89-multiples-combined
 90-multiples-combined-total
 95-multiples-sorted-delta-nl
+# Round D: the AC ytd and FC ytg columns
+150-ytd
+151-ytd-running-month
+152-ytd-split-waterfall
+154-ytd-period-closed
+155-ytd-multiples
+156-ytd-pl-vs-py
+165-ytd-numbers-grey
+166-ytd-numbers-black
+175-ytd-black-100
+176-ytd-grey-90
+177-ytd-own-names
+178-ytd-decimals

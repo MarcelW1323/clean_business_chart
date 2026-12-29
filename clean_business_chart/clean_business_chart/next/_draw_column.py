@@ -3,7 +3,7 @@ The column chart itself, drawn as the Power BI visual draws it (chartView.ts): t
 and the context, overlapping or side by side), the months with their columns and the waterfall, the total on the right
 (AC + FC), the storytelling variances, the names next to the columns or under the axis (IBCS 05X) and the line after
 the last-closed month, the guide lines, the triangles of the context and the variance charts above the main chart
-(_draw_panels). Not yet: ytd columns.
+(_draw_panels) and the AC ytd and FC ytg columns.
 """
 
 from __future__ import annotations
@@ -102,8 +102,10 @@ def layout(width: float, has_two_left: bool, delta_count: int, size: float, righ
     # Right of the left totals: the front column's names (beside) and the names at the first month pair (axis), 4 px on both sides
     ref_names_px = (left["front_names_px"] + 8 if left["front_names_px"] > 0 else 0) + (left["tags_px"] + 8 if axis_tags and left["tags_px"] > 0 else 0)
     ref_label = {"px": ref_names_px, "u": 0.1} if ref_names_px > 0 else {"px": max(6, size * 0.5), "u": 0.15}
-    # After the months: the name of the last scenario with the names under the axis ("FC")
-    gap_right = {"px": scenario_label_px, "u": 0.3} if axis_tags else {"px": 0, "u": 0.4}
+    # After the months: the name of the last scenario with the names under the axis ("FC") and the names of the ytd columns
+    # ("AC ytd", "FC ytg"), 4 px from the last month column and before the total
+    ytd_px = right.get("ytd_names_px", 0) + 8 if right.get("ytd_names_px", 0) else 0
+    gap_right = {"px": max(scenario_label_px, ytd_px), "u": 0.3} if axis_tags else {"px": ytd_px, "u": 0.4}
     right_slot = 1.3
     part_label = {"px": 4 + right["part_names_px"] + right["gap_px"], "u": 0}
     delta_slot_px = [4 + (right["delta_labels_px"][k] if k < len(right["delta_labels_px"]) else size * 3.6) + right["gap_px"]
@@ -194,11 +196,13 @@ class ColumnDrawing:
     def line(self, x1, y1, x2, y2, color, width=1.5, z=1):
         self.c.line(self.ox + x1, self.oy + y1, self.ox + x2, self.oy + y2, color, width, z=z)
 
-    def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5, halo_width=5):
+    def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5, halo_width=5,
+             alpha=1):
         if value:
             self.content_top = min(self.content_top, self.c.text_box(self.ox + x, self.oy + y, value, size or self.size, anchor, baseline, weight).top)
+        # Every text of the chart is an obstacle for the extra numbers, also a see-through one (as in the browser)
         return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z,
-                           halo_width=halo_width)
+                           halo_width=halo_width, alpha=alpha, solid=True)
 
     def reach(self, y):
         """Something drawn up to y (pixels of the chart): the vertical lines end above it"""
@@ -402,8 +406,16 @@ class ColumnDrawing:
             delta_texts.append(fmt_total_delta(t.parts.delta))
         if context:
             delta_texts.append(fmt_total_delta(context.delta))
+        # The AC ytd and FC ytg columns: only next to the total columns, which share their scale
+        ytd = [m.ytd for m in model.months] if settings.ytd_columns and show_totals and any(m.ytd for m in model.months) else None
+        ytd_names = {"AC": (settings.ytd_ac_name or "").strip() or f"{name('AC')} ytd".replace("\n", ""),
+                     "FC": (settings.ytd_fc_name or "").strip() or f"{name('FC')} ytg".replace("\n", "")}
+        ytd_size = size * settings.ytd_size / 100
+        ytd_alpha = 0.35 if settings.ytd_color == "grey" else 1
+        ytd_scenarios = [s for s in ("AC", "FC") if ytd and any(c is not None and (c.ac if s == "AC" else c.fc) != 0 for c in ytd)]
         right_spacing = {"part_names_px": max([0] + [longest_word_px(name(p.scenario)) for p in t.base_parts]),
-                         "delta_labels_px": [measure(v) for v in delta_texts], "gap_px": gap_px}
+                         "delta_labels_px": [measure(v) for v in delta_texts], "gap_px": gap_px,
+                         "ytd_names_px": max([0] + [self.c.measure(ytd_names[s], ytd_size) for s in ytd_scenarios])}
 
         # Separate left totals with the names under the axis: each column has its name under it (PY as AC of the previous year)
         def axis_name(s):
@@ -538,6 +550,18 @@ class ColumnDrawing:
             selected = m.index + 1 in self.highlighted
             if m.reference is not None and not m.filled:
                 self.bar(month_ref_x, cw, 0, m.reference, m.reference_scenario or ref, selected)
+            # The ytd column: in front of the comparison column, behind the month's own column and the waterfall; AC ytd at
+            # the bottom (very light), FC ytg on top of it (hatched, light): both see-through
+            column = ytd[i] if ytd else None
+            if column:
+                if column.ac != 0:
+                    top = min(self.y(0), self.y(column.ac))
+                    self.rect(base_x, top, max(1, cw), max(1, abs(self.y(0) - self.y(column.ac))), fill=DARK, alpha=0.08, z=2)
+                    self.reach(top)
+                if column.fc != 0:
+                    self.c.opacity = 0.12
+                    self.styled_rect(base_x, cw, self.y(column.ac), self.y(column.ac + column.fc), scenario_style("FC"))
+                    self.c.opacity = 1.0
             if m.base is not None and m.base_scenario:
                 if m.actual_part is not None and m.actual_part < m.base:
                     # The running month: the actuals so far, the forecast above them
@@ -755,6 +779,19 @@ class ColumnDrawing:
                              [m.context_delta_percent for m in model.months], context.delta_percent, show_value_labels, fmt_percent,
                              self.percent_caps, "context")
 
+        # ---- the names of the ytd columns: an inline legend right of the last one, in the middle of its parts ----
+        def ytd_text(x, y, value, anchor="middle", baseline="alphabetic"):
+            self.text(x, y, value, anchor, baseline, size=ytd_size, alpha=ytd_alpha)
+
+        last_ytd = max((k for k, c in enumerate(ytd) if c is not None), default=-1) if ytd else -1
+        if last_ytd >= 0:
+            column = ytd[last_ytd]
+            name_x = month_center(last_ytd) + lay.column_shift + cw / 2 + 4
+            if column.ac != 0:
+                ytd_text(name_x, self.y(column.ac / 2), ytd_names["AC"], "start", "middle")
+            if column.fc != 0:
+                ytd_text(name_x, self.y(column.ac + column.fc / 2), ytd_names["FC"], "start", "middle")
+
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
         if chart.settings.reference_numbers and show_value_labels:
             for i, m in enumerate(model.months):
@@ -772,6 +809,19 @@ class ColumnDrawing:
                 if self.c.is_free(box, self.ox, self.oy, self.ox + self.width, self.oy + self.height):
                     self.text(x, yy, fmt_detail(r), "middle", baseline)
 
+
+        # ---- the totals of the ytd columns: on top of each column where they touch no other text, as their names ----
+        if ytd and settings.ytd_numbers:
+            for i, column in enumerate(ytd):
+                if column is None:
+                    continue
+                total = column.ac + column.fc
+                up = total >= 0
+                x, yy = month_center(i) + lay.column_shift, self.y(total) - 4 if up else self.y(total) + 4
+                baseline = "alphabetic" if up else "hanging"
+                box = self.c.text_box(self.ox + x, self.oy + yy, fmt_total(total), ytd_size, "middle", baseline)
+                if self.c.is_free(box, self.ox, self.oy, self.ox + self.width, self.oy + self.height):
+                    ytd_text(x, yy, fmt_total(total), "middle", baseline)
 
         # ---- the line after the last-closed month: from under the texts under the axis up to the highest number; the grey
         # guide lines between the quarters from just below the zero line up to the highest number (not where the black line is)

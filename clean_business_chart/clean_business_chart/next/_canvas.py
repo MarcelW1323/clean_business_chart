@@ -201,7 +201,8 @@ class Canvas:
 
     def text(self, x: float, y: float, text: str, size: float, color: str = "black", anchor: str = "start",
              baseline: str = "alphabetic", weight: str = "normal", style: str = "normal", alpha: float = 1,
-             rotation: float = 0, z: float | None = None, check: bool = True, halo: float = 0, halo_width: float = 5) -> float:
+             rotation: float = 0, z: float | None = None, check: bool = True, halo: float = 0, halo_width: float = 5,
+             solid: bool | None = None) -> float:
         """
         A text with its start, middle or end at x and its baseline at y (alphabetic, or as SVG: "middle", "hanging"); a
         halo is a white edge (halo_width pixels, this opacity) that keeps it readable over lines and columns. Returns its width.
@@ -225,7 +226,8 @@ class Canvas:
         box = self.text_box(x, y, text, size, anchor, baseline, weight)
         if rotation == 0:
             self.left_edge = min(self.left_edge, box.x0)
-        if check and rotation == 0 and alpha > 0.5:
+        # A see-through text (e.g. the watermark) is no obstacle for other texts, unless it is meant to be one (solid)
+        if check and rotation == 0 and (alpha > 0.5 if solid is None else solid):
             self.texts.append(box)
         return box.x1 - box.x0
 
@@ -295,11 +297,11 @@ class DryCanvas(Canvas):
         return None
 
     def text(self, x, y, text, size, color="black", anchor="start", baseline="alphabetic", weight="normal", style="normal", alpha=1,
-             rotation=0, z=None, check=True, halo=0, halo_width=5) -> float:
+             rotation=0, z=None, check=True, halo=0, halo_width=5, solid=None) -> float:
         if not text:
             return 0
         box = self.text_box(x, y, text, size, anchor, baseline, weight)
-        if check and rotation == 0 and alpha > 0.5:
+        if check and rotation == 0 and (alpha > 0.5 if solid is None else solid):
             self.texts.append(box)
         return box.x1 - box.x0
 

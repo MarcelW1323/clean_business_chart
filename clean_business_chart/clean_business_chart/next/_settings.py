@@ -95,6 +95,14 @@ class ColumnSettings:
     triangles: str = "auto"
     # The variances of the views "variance" and "combined": per month ("monthly") or cumulated from 0 ("waterfall")
     variance_mode: str = "monthly"
+    # The AC ytd and FC ytg columns behind the month columns (with AC as the base and the totals shown): their numbers,
+    # the color ("grey" or "black") and size (100 or 90 percent) of their names and numbers, and their own names
+    ytd_columns: bool = False
+    ytd_numbers: bool = False
+    ytd_color: str = "grey"
+    ytd_size: int = 100
+    ytd_ac_name: str | None = None
+    ytd_fc_name: str | None = None
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -123,6 +131,9 @@ class ColumnSettings:
         self._choice("number_style", ("white", "box", "halo"))
         self._choice("triangles", ("auto", "always", "never"))
         self._choice("variance_mode", ("monthly", "waterfall"))
+        self._choice("ytd_color", ("grey", "black"))
+        if self.ytd_size not in (100, 90):
+            raise ValueError(f"ytd_size must be 100 or 90 (percent), not {self.ytd_size!r}")
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]
         wrong = [m for m in self.highlight_months if not 1 <= m <= 12]
         if wrong:
