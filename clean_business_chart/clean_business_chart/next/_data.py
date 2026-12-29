@@ -170,6 +170,9 @@ class Data:
         # The Year column as small multiples (a chart per year) is not the Year of the data
         self.has_year = "Year" in frame.columns and multiples != "Year"
         self.has_unit = "Unit" in frame.columns
+        # A Scaling column: the value of the scaling band (as in the data), the first number in it
+        scaling = [v for v in (frame["Scaling"].tolist() if "Scaling" in frame.columns else []) if _to_number(v) is not None]
+        self.scaling: float | None = _to_number(scaling[0]) if scaling else None
         self.multiples = multiples
         wanted = list(dict.fromkeys(["Month"] + (["Year"] if self.has_year else []) + (["Unit"] if self.has_unit else []) +
                                     ([multiples] if multiples else []) + list(self.scenario_columns.values())))

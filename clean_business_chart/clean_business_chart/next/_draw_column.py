@@ -40,6 +40,16 @@ class Style:
     inner_text: str = TEXT
 
 
+def selected_style(scenario: str, plan_fill: str = BACKGROUND) -> Style:
+    """A highlighted month in the selection color: filled scenarios blue, FC hatched blue, PL outlined blue"""
+    style = scenario_style(scenario, plan_fill)
+    if scenario in ("AC", "AC2", "PP"):
+        return Style(SELECTED, SELECTED, inner_text=TEXT_ON_DARK)
+    if scenario in ("FC", "FC2"):
+        return Style(BACKGROUND, SELECTED, (SELECTED, HATCH_SPACING, HATCH_LINE))
+    return Style(style.fill, SELECTED)
+
+
 def scenario_style(scenario: str, plan_fill: str = BACKGROUND) -> Style:
     """The IBCS notation of a scenario"""
     if scenario == "AC":
@@ -167,7 +177,10 @@ class ColumnDrawing:
         self.size = size
         self.model = model or chart.model
         self.formatter = chart._formatter
-        self.plan_fill = "#F8F8F8" if self.model.comparison.key == "PL_PL2" else BACKGROUND
+        # PL1 vs PL2: the newest plan always light grey, so both plans can be told apart
+        light = self.model.comparison.key == "PL_PL2" or chart.settings.light_plan_fill
+        self.plan_fill = "#F8F8F8" if light else BACKGROUND
+        self.highlighted = set(chart.settings.highlight_months)
 
     # ---- drawing in the coordinates of the chart ----
 
@@ -177,10 +190,11 @@ class ColumnDrawing:
     def line(self, x1, y1, x2, y2, color, width=1.5, z=1):
         self.c.line(self.ox + x1, self.oy + y1, self.ox + x2, self.oy + y2, color, width, z=z)
 
-    def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5):
+    def text(self, x, y, value, anchor="middle", baseline="alphabetic", halo=HALO, size=None, color=TEXT, weight="normal", z=5, halo_width=5):
         if value:
             self.content_top = min(self.content_top, self.c.text_box(self.ox + x, self.oy + y, value, size or self.size, anchor, baseline, weight).top)
-        return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z)
+        return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z,
+                           halo_width=halo_width)
 
     def name_text(self, x, y, value, anchor):
         """A scenario name next to a column; more words on more lines, centered around y"""
@@ -201,8 +215,9 @@ class ColumnDrawing:
         else:
             self.rect(x, top, w, height, fill=style.fill, stroke=style.stroke, line=1.5, z=z)
 
-    def bar(self, x, w, start, end, scenario):
-        self.styled_rect(x, w, self.y(start), self.y(end), scenario_style(scenario, self.plan_fill))
+    def bar(self, x, w, start, end, scenario, selected=False):
+        style = selected_style(scenario, self.plan_fill) if selected else scenario_style(scenario, self.plan_fill)
+        self.styled_rect(x, w, self.y(start), self.y(end), style)
 
     def delta_bar_at(self, x, w, y1, y2, delta, hatched):
         good = (delta >= 0) == self.chart.settings.positive_is_good
@@ -217,7 +232,13 @@ class ColumnDrawing:
         self.line(x1, self.y(value), x2, self.y(value), LINE, 1.5, z=1)
 
     def column_number(self, x0, y0, width, height, value, dark):
-        """A number inside a part of a column: white on dark, else black on a light box; one size smaller, or none"""
+        """
+        A number inside a part of a column, one size smaller or none when it does not fit; by the number style: white on a dark
+        part and black on a light box on the others ("white"), black on a light box everywhere ("box"), black with a thin
+        white edge everywhere ("halo")
+        """
+        style = self.chart.settings.number_style
+        white = dark and style == "white"
         for size in (self.size, self.size * 0.9):
             digits = size * 0.72
             if digits + 2 * 2 + 2 > height:
@@ -225,9 +246,10 @@ class ColumnDrawing:
             text_width = self.c.measure(value, size)
             if text_width > width:
                 continue
-            if not dark:
+            if not white and style != "halo":
                 self.rect(x0 - text_width / 2 - 2, y0 - digits / 2 - 2, text_width + 4, digits + 4, fill=BACKGROUND, alpha=0.7, z=4)
-            self.text(x0, y0 + digits / 2, value, "middle", halo=0, size=size, color=TEXT_ON_DARK if dark else TEXT)
+            self.text(x0, y0 + digits / 2, value, "middle", halo=1 if style == "halo" else 0, halo_width=3, size=size,
+                      color=TEXT_ON_DARK if white else TEXT)
             return
 
     # ---- the chart ----
@@ -303,7 +325,8 @@ class ColumnDrawing:
         left_under = ([column_name(back), column_name(front)] if separate and back else ["/".join(column_name(c) for c in left_columns)]) \
             if show_totals else []
         month_tags = [name(m.base_scenario) for i, m in enumerate(model.months)
-                      if m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None)]
+                      if m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None)] \
+            if settings.axis_names == "all" else []
         name_rows = max([1] + [len(lines_of(v)) for v in left_under + month_tags + ([base_column_name] if show_totals else [])]) if axis_mode else 0
         self.name_rows = name_rows
 
@@ -317,6 +340,14 @@ class ColumnDrawing:
                 values.append(m.waterfall_end)
         if bottom_min is not None:
             values.append(bottom_min)
+        # The scaling band: the Scaling column of the data, else the setting (in the unit shown); not with a scaling indicator
+        data_band = chart._data.scaling
+        band = data_band if data_band is not None and data_band > 0 else \
+            (settings.scaling_band * model.multiplier.denominator if settings.scaling_band and settings.scaling_band > 0 else None)
+        if band is not None and not (scaling_indicator is not None and scaling_indicator > 0):
+            values.append(band)
+        else:
+            band = None
         y_min, y_max = min(values), max(values)
         rooms_top, rooms_bottom = label_space, (label_space if y_min < 0 else 0)
 
@@ -350,7 +381,7 @@ class ColumnDrawing:
 
         # Names with more words are wrapped over more lines, so the longest word counts (for the name after the last month)
         name_chars = max([3] + [max([0] + [len(w) for w in name(s).split()]) for s in model.available])
-        axis_tags = axis_mode
+        axis_tags = axis_mode and settings.detail_labels
         delta_texts = [fmt_total_delta(t.delta)]
         if t.parts:
             delta_texts.append(fmt_total_delta(t.parts.delta))
@@ -486,13 +517,15 @@ class ColumnDrawing:
             center = month_center(i)
             month_ref_x = center - lay.column_shift - cw / 2
             base_x = center + lay.column_shift - cw / 2
+            # A highlighted month: both columns (the comparison too) in the selection color
+            selected = m.index + 1 in self.highlighted
             if m.reference is not None and not m.filled:
-                self.bar(month_ref_x, cw, 0, m.reference, m.reference_scenario or ref)
+                self.bar(month_ref_x, cw, 0, m.reference, m.reference_scenario or ref, selected)
             if m.base is not None and m.base_scenario:
                 if m.actual_part is not None and m.actual_part < m.base:
                     # The running month: the actuals so far, the forecast above them
-                    self.bar(base_x, cw, 0, m.actual_part, "AC")
-                    self.bar(base_x, cw, m.actual_part, m.base, "FC")
+                    self.bar(base_x, cw, 0, m.actual_part, "AC", selected)
+                    self.bar(base_x, cw, m.actual_part, m.base, "FC", selected)
                     if show_value_labels:
                         middle = center + lay.column_shift
                         self.column_number(middle, self.y(m.actual_part / 2), cw, abs(self.y(0) - self.y(m.actual_part)), fmt_detail(m.actual_part), True)
@@ -500,7 +533,7 @@ class ColumnDrawing:
                             self.column_number(middle, self.y((m.actual_part + m.base) / 2), cw, abs(self.y(m.actual_part) - self.y(m.base)),
                                                fmt_detail(m.forecast_part), False)
                 else:
-                    self.bar(base_x, cw, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario)
+                    self.bar(base_x, cw, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario, selected)
                 if show_value_labels:
                     if m.base >= 0:
                         self.text(center + lay.column_shift, self.y(m.base) - 4, fmt_detail(m.base))
@@ -584,6 +617,16 @@ class ColumnDrawing:
             self.line(indicator_left, indicator_y, right, indicator_y, SELECTED, 1.5, z=1)
             self.text(right, indicator_y + 3, fmt_total(scaling_indicator), "end", "hanging", color=SELECTED, weight="bold")
 
+        # ---- the scaling band: light blue from 0 to its value over the whole chart, its value above its line ----
+        if band is not None:
+            band_y = self.y(band)
+            names_width = max([0] + [measure(name(p.scenario)) for p in t.base_parts]) if show_totals else 0
+            right = lay.right_total + lay.total_bar_width / 2 + (4 + names_width + 4 if names_width > 0 else 0.225 * lay.unit) \
+                if show_totals else months_end
+            self.rect(indicator_left, min(band_y, self.y(0)), right - indicator_left, abs(self.y(0) - band_y), fill=SELECTED, alpha=0.06, z=0.5)
+            self.line(indicator_left, band_y, right, band_y, SELECTED, 1.5, z=1)
+            self.text(right, band_y - 3, fmt_total(band), "end", color=SELECTED, weight="bold")
+
         # ---- the zero lines ----
         baseline_y = self.y(0)
         overhang = 0.225 * lay.unit
@@ -618,7 +661,8 @@ class ColumnDrawing:
                 x = month_center(i) + lay.column_shift
                 under_axis(x, labels[m.index])
                 # The scenario name under the first month of each part (Jan AC, Sep FC), left aligned with the month name
-                if axis_mode and m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None):
+                if axis_mode and settings.axis_names == "all" and m.base_scenario and \
+                        m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None):
                     under_axis(x - measure(labels[m.index]) / 2, name(m.base_scenario), 2, "start")
             if show_totals:
                 if separate and back:
@@ -680,11 +724,18 @@ class ColumnDrawing:
                     self.text(x, yy, fmt_detail(r), "middle", baseline)
 
 
-        # ---- the line after the last-closed month: from under the texts under the axis up to the highest number ----
+        # ---- the line after the last-closed month: from under the texts under the axis up to the highest number; the grey
+        # guide lines between the quarters from just below the zero line up to the highest number (not where the black line is)
         closed_shown = settings.closed_line and model.comparison.main == "AC" and 0 <= model.last_closed < len(model.months) - 1
+        content_top = max(0, min(self.content_top - self.oy, baseline_y) - 2)
+        if settings.guide_lines and len(model.months) == 12:
+            for k in range(3, len(model.months), 3):
+                if closed_shown and k == model.last_closed + 1:
+                    continue
+                x = lay.month_start + k * lay.slot
+                self.line(x, content_top, x, baseline_y + 6, LINE, 1, z=1)
         if closed_shown:
             x = lay.month_start + (model.last_closed + 1) * lay.slot
-            content_top = max(0, min(self.content_top - self.oy, baseline_y) - 2)
             self.line(x, content_top, x, min(self.height, last_row + size * 0.25), ZERO_LINE, 1.5, z=6.5)
 
 def draw_body(chart, canvas: Canvas, x: float, y: float, width: float, height: float, size: float) -> float:

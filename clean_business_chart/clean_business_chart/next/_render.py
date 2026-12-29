@@ -20,9 +20,13 @@ LINE_HEIGHT = 1.3   # of the title and the footnote
 MIN_FONT_PX = 8     # 6 points
 
 
-def font_size(width: float, height: float) -> float:
-    """Automatic: about 1/80 of the width, a little limited by the height; never below 6 points"""
-    return max(MIN_FONT_PX, min(width / 80, height / 22))
+def font_size(width: float, height: float, points: float | None = None) -> float:
+    """
+    Automatic: about 1/80 of the width, a little limited by the height. Fixed: the size in points (as pixels of the layout),
+    but smaller when it does not fit the width. Never below 6 points.
+    """
+    wanted = min(points * 4 / 3, width / 40) if points else min(width / 80, height / 22)
+    return max(MIN_FONT_PX, wanted)
 
 
 def wrap(canvas: Canvas, parts: list[tuple[str, bool]], width: float, size: float) -> list[list[tuple[str, bool]]]:
@@ -138,7 +142,7 @@ def render(chart, canvas: Canvas) -> list[str]:
     """Draws the chart on the canvas; returns the problems found (overlapping texts)"""
     width = canvas.width - 2 * INSET
     height = canvas.height - 2 * INSET
-    size = font_size(width, height)
+    size = font_size(width, height, chart.settings.font_size)
     left = INSET + NAV
     main_width = width - 2 * NAV
 

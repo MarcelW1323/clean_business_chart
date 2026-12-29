@@ -189,3 +189,25 @@ def test_a_new_line_in_a_name(name, flat):
     assert texts.count("Sales") >= 1 and texts.count("budget") >= 1
     assert "Salesbudget" in texts or "Sales budget" not in texts
     assert chart.draw().overlapping_texts() == []
+
+
+@pytest.mark.parametrize("settings", [{"highlight_months": [13]}, {"highlight_months": [0]}, {"font_size": 3}, {"font_size": 100},
+                                      {"axis_names": "months"}, {"number_style": "black"}])
+def test_the_display_settings_are_checked(settings):
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
+
+
+@pytest.mark.parametrize("settings", [{"highlight_months": [4, 9]}, {"guide_lines": True}, {"number_style": "halo"}, {"number_style": "box"},
+                                      {"scaling_band": 20}, {"light_plan_fill": True}, {"font_size": 14},
+                                      {"scenario_labels": "axis", "axis_names": "totals", "detail_labels": False}])
+def test_each_display_setting_changes_the_picture(settings):
+    kw = {"columns": {"Omzet": "AC"}, "unit": "USD", "resolution": (800, 450), "last_closed_month": 8}
+    assert picture(cbc.next.ColumnChart(data(), **kw, **settings)) != picture(cbc.next.ColumnChart(data(), **kw))
+
+
+def test_the_scaling_column_goes_before_the_setting():
+    kw = {"columns": {"Omzet": "AC"}, "unit": "USD", "resolution": (800, 450)}
+    with_column = data().assign(Scaling=100_000_000)
+    texts = cbc.next.ColumnChart(with_column, scaling_band=20, **kw).draw().written["chart"]
+    assert "100" in texts and "20" not in texts

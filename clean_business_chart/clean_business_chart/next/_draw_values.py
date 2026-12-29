@@ -131,17 +131,18 @@ class ValuesDrawing(ColumnDrawing):
         for i, m in enumerate(months):
             x = center(i)
             base_x = x - column_width / 2
+            selected = m.index + 1 in self.highlighted
             if m.base is not None and m.base_scenario:
                 if m.actual_part is not None and m.actual_part < m.base:
                     # The running month: the actuals so far, the forecast above them, their numbers inside when they fit
-                    self.bar(base_x, column_width, 0, m.actual_part, "AC")
-                    self.bar(base_x, column_width, m.actual_part, m.base, "FC")
+                    self.bar(base_x, column_width, 0, m.actual_part, "AC", selected)
+                    self.bar(base_x, column_width, m.actual_part, m.base, "FC", selected)
                     self.column_number(x, self.y(m.actual_part / 2), column_width, abs(self.y(0) - self.y(m.actual_part)), fmt_detail(m.actual_part), True)
                     if m.forecast_part is not None:
                         self.column_number(x, self.y((m.actual_part + m.base) / 2), column_width, abs(self.y(m.actual_part) - self.y(m.base)),
                                            fmt_detail(m.forecast_part), False)
                 else:
-                    self.bar(base_x, column_width, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario)
+                    self.bar(base_x, column_width, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario, selected)
                 if m.base >= 0:
                     self.text(x, self.y(m.base) - 4, fmt_detail(m.base))
                 else:

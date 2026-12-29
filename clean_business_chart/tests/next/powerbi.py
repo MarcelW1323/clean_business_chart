@@ -78,6 +78,8 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         elif role == "lastClosed":
             months = [int(v) for v in values if v is not None]
             params["last_closed_month"] = max(months) if months else None
+        elif role == "scaling":
+            columns["Scaling"] = values
         elif role == "dataDate":
             params["data_date"] = first_value(values)
         elif role == "filterText":
@@ -134,5 +136,13 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         left_totals=display["leftTotals"],
         scenario_labels=display["scenarioLabels"],
         closed_line=display["closedLine"],
+        guide_lines=display["guideLines"],
+        axis_names=display["axisNames"],
+        detail_labels=display["detailLabels"],
+        number_style=display["numberStyle"],
+        scaling_band=display["scalingValue"] or None,
+        light_plan_fill=display["lightPlanFill"],
+        font_size=numbers["fontSize"] if numbers["fontSizeMode"] == "fixed" else None,
+        highlight_months=[int(m) for m in query.get("select", [""])[0].split(",") if m],
     )
     return frame, renames, params

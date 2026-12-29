@@ -67,6 +67,22 @@ class ColumnSettings:
     scenario_labels: str = "beside"
     # A black line after the last-closed month (with AC as the base and months after it)
     closed_line: bool = True
+    # Grey guide lines between the quarters, from the zero line up to the highest number
+    guide_lines: bool = False
+    # With the names under the axis: under the totals and the months ("all") or under the totals only ("totals")
+    axis_names: str = "all"
+    # With the names under the axis: the names next to the first month pair and after the last month
+    detail_labels: bool = True
+    # The numbers inside the columns: white on dark parts ("white"), black on a light box ("box") or black with a white edge ("halo")
+    number_style: str = "white"
+    # A light blue band from 0 to this value (in the unit shown, e.g. 20 for 20 mUSD); a Scaling column in the data goes first
+    scaling_band: float | None = None
+    # The plan (PL) light grey instead of white (always with PL1 vs PL2)
+    light_plan_fill: bool = False
+    # Months (1..12) shown in blue: their column and the comparison column behind it
+    highlight_months: list[int] = field(default_factory=list)
+    # The text size in points (as in a Power BI report of 1280 pixels wide); None: automatic, about 1/80 of the width
+    font_size: float | None = None
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -91,6 +107,14 @@ class ColumnSettings:
         self._choice("part_labels", ("short", "numbers", "names"))
         self._choice("left_totals", ("grouped", "separate"))
         self._choice("scenario_labels", ("beside", "axis"))
+        self._choice("axis_names", ("all", "totals"))
+        self._choice("number_style", ("white", "box", "halo"))
+        self.highlight_months = [int(m) for m in (self.highlight_months or [])]
+        wrong = [m for m in self.highlight_months if not 1 <= m <= 12]
+        if wrong:
+            raise ValueError(f"highlight_months: a month is a number from 1 to 12, not {wrong[0]!r}")
+        if self.font_size is not None and not 6 <= float(self.font_size) <= 72:
+            raise ValueError(f"font_size must be from 6 to 72 points, not {self.font_size!r}")
         if self.view is not None:
             self._choice("view", ("chart", "values"))
         for name in ("max_decimals", "max_percent_decimals"):

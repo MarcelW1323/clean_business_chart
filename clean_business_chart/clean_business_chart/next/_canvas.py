@@ -199,10 +199,10 @@ class Canvas:
 
     def text(self, x: float, y: float, text: str, size: float, color: str = "black", anchor: str = "start",
              baseline: str = "alphabetic", weight: str = "normal", style: str = "normal", alpha: float = 1,
-             rotation: float = 0, z: float | None = None, check: bool = True, halo: float = 0) -> float:
+             rotation: float = 0, z: float | None = None, check: bool = True, halo: float = 0, halo_width: float = 5) -> float:
         """
         A text with its start, middle or end at x and its baseline at y (alphabetic, or as SVG: "middle", "hanging"); a
-        halo is a white edge (5 pixels, this opacity) that keeps it readable over lines and columns. Returns its width.
+        halo is a white edge (halo_width pixels, this opacity) that keeps it readable over lines and columns. Returns its width.
         """
         if not text:
             return 0
@@ -215,7 +215,7 @@ class Canvas:
             # the browser it covers the texts drawn before it
             edge = self.ax.text(x, base, text, fontproperties=self.font(size, weight, style), color="white", ha=ha, va=va,
                                 alpha=halo * self.opacity, rotation=rotation, rotation_mode="anchor", zorder=self._z(layer))
-            edge.set_path_effects([patheffects.withStroke(linewidth=self.points(5), foreground="white")])
+            edge.set_path_effects([patheffects.withStroke(linewidth=self.points(halo_width), foreground="white")])
         self.ax.text(x, base, text, fontproperties=self.font(size, weight, style), color=color, ha=ha, va=va, alpha=alpha * self.opacity,
                      rotation=rotation, rotation_mode="anchor", zorder=self._z(layer))
         if self.group is not None:
@@ -293,7 +293,7 @@ class DryCanvas(Canvas):
         return None
 
     def text(self, x, y, text, size, color="black", anchor="start", baseline="alphabetic", weight="normal", style="normal", alpha=1,
-             rotation=0, z=None, check=True, halo=0) -> float:
+             rotation=0, z=None, check=True, halo=0, halo_width=5) -> float:
         if not text:
             return 0
         box = self.text_box(x, y, text, size, anchor, baseline, weight)

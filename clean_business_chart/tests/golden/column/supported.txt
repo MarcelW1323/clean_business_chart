@@ -98,3 +98,19 @@
 09-ac-fc-error
 45-versions-missing
 168-acfc1-vs-fc2-missing
+
+# Display options (round A): narrow, fixed text size, wrapped names, PM, split reference with numbers, names under the
+# totals only, guide lines, number styles, scaling band (setting and Scaling column), highlighted months
+20-narrow
+29-fixed-14pt
+39-wrapped-names-beside
+57-ac-fc-vs-pm
+59-split-reference-numbers
+62-axis-totals-only
+67-guide-lines
+68-white-numbers-off
+146-numbers-halo
+179-scaling-band
+180-scaling-band-field
+23-selection-actual
+24-selection-forecast
