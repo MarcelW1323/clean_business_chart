@@ -211,3 +211,70 @@ def test_the_scaling_column_goes_before_the_setting():
     with_column = data().assign(Scaling=100_000_000)
     texts = cbc.next.ColumnChart(with_column, scaling_band=20, **kw).draw().written["chart"]
     assert "100" in texts and "20" not in texts
+
+
+# ---- round B: the variance charts above the main chart ----
+
+def test_the_variance_charts_are_checked():
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", triangles="sometimes")
+
+
+def texts_of(**settings) -> list[str]:
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", resolution=(1920, 1080), **settings)
+    return chart.draw().written["chart"]
+
+
+def test_the_variance_charts_have_their_names():
+    texts = texts_of(context_absolute=True, main_percent=True, context_percent=True)
+    assert {"ΔPY", "ΔPL%", "ΔPY%"} <= set(texts)
+    assert not {"ΔPY", "ΔPL%", "ΔPY%"} & set(texts_of())
+
+
+def test_the_storydelta_of_the_context_is_repeated_unless_switched_off():
+    with_story, without = texts_of(context_absolute=True), texts_of(context_absolute=True, panel_storydeltas=False)
+    # −29: the total of the variance chart, its storytelling delta and the storytelling delta of the main chart
+    assert with_story.count("−29") == without.count("−29") + 1
+
+
+def test_the_triangles_change_the_picture():
+    kw = {"columns": {"Omzet": "AC"}, "unit": "USD", "resolution": (800, 450)}
+    assert picture(cbc.next.ColumnChart(data(), triangles="always", **kw)) != picture(cbc.next.ColumnChart(data(), **kw))
+    assert picture(cbc.next.ColumnChart(data(), triangles="never", **kw)) == picture(cbc.next.ColumnChart(data(), **kw))
+
+
+def test_an_outlier_is_more_than_two_and_a_half_times_the_median():
+    from clean_business_chart.next._draw_panels import capped, outlier_cap
+    assert outlier_cap([10, -12, 8, 11, 400]) == pytest.approx(12 * 1.25)
+    assert outlier_cap([10, 12, 8, 11]) is None
+    # Percentages shown as 0 do not count; fewer than three values: no outliers
+    assert outlier_cap([0.1, 0.2, 0.3, 50]) is None
+    assert capped([10, -400], 15) == [10, -15]
+
+
+def test_low_percentage_charts_are_left_out_the_context_first():
+    from clean_business_chart.next._draw_panels import plan_bands
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", context_absolute=True, main_percent=True, context_percent=True)
+
+    def percent_charts(height):
+        panels = plan_bands(chart.settings, chart.model, height, 15, (21, 0), 0, 30e6, None).panels
+        return {k for k in panels if k != "context_absolute"}
+
+    # Each percentage chart needs five times the text size (75 px). Three charts: 0.6 of the height for two, 0.2 each; then
+    # the context % goes, and the main % gets a quarter of the height
+    assert percent_charts(400) == {"context_percent", "main_percent"}
+    assert percent_charts(340) == {"main_percent"}
+    assert percent_charts(280) == set()
+
+
+def test_the_small_multiples_have_one_limit_for_the_outliers():
+    from clean_business_chart.next._multiples import Multiples
+    frame = products()
+    # A large percentage in one product only: the limit comes from all products together
+    frame.loc[(frame["Product"] == "B") & (frame["Month"] == 2), "Omzet"] *= 20
+    chart = cbc.next.ColumnChart(frame, columns={"Omzet": "AC"}, unit="USD", multiples="Product", view="chart", main_percent=True)
+    multiples = Multiples(chart, chart.draw(), 26, 80, 1200, 600, 15)
+    from clean_business_chart.next._draw_panels import outlier_cap, percents_of
+    together = outlier_cap([p for c in chart.cells if c.model for p in percents_of(c.model, False)])
+    assert together is not None and multiples.percent_caps["main"] == together
+    assert chart.draw().overlapping_texts() == []

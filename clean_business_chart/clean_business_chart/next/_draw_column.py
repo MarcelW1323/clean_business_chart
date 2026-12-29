@@ -2,13 +2,15 @@
 The column chart itself, drawn as the Power BI visual draws it (chartView.ts): the totals on the left (the reference
 and the context, overlapping or side by side), the months with their columns and the waterfall, the total on the right
 (AC + FC), the storytelling variances, the names next to the columns or under the axis (IBCS 05X) and the line after
-the last-closed month. Not yet: guide lines, triangles, extra variance charts, ytd columns.
+the last-closed month, the guide lines, the triangles of the context and the variance charts above the main chart
+(_draw_panels). Not yet: ytd columns.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from . import _draw_panels as panels
 from ._canvas import Canvas
 from ._model import TIME_ORDER, ChartModel, MonthPoint, TotalPart
 
@@ -159,7 +161,7 @@ class ColumnDrawing:
     """One extended chart in the area (x, y, width, height) of the canvas"""
 
     def __init__(self, chart, canvas: Canvas, x: float, y: float, width: float, height: float, size: float, model: ChartModel | None = None,
-                 month_width: float | None = None, main_size: float | None = None):
+                 month_width: float | None = None, main_size: float | None = None, percent_caps: dict | None = None):
         self.chart = chart
         # The month names follow the width of the whole visual (or of the small multiple) and the text size of the visual
         self.month_width = month_width if month_width is not None else canvas.width - 16
@@ -181,6 +183,8 @@ class ColumnDrawing:
         light = self.model.comparison.key == "PL_PL2" or chart.settings.light_plan_fill
         self.plan_fill = "#F8F8F8" if light else BACKGROUND
         self.highlighted = set(chart.settings.highlight_months)
+        # Small multiples: one limit for the outliers of the percentages over all charts ({"main": .., "context": ..})
+        self.percent_caps = percent_caps
 
     # ---- drawing in the coordinates of the chart ----
 
@@ -195,6 +199,10 @@ class ColumnDrawing:
             self.content_top = min(self.content_top, self.c.text_box(self.ox + x, self.oy + y, value, size or self.size, anchor, baseline, weight).top)
         return self.c.text(self.ox + x, self.oy + y, value, size or self.size, color, anchor, baseline, weight=weight, halo=halo, z=z,
                            halo_width=halo_width)
+
+    def reach(self, y):
+        """Something drawn up to y (pixels of the chart): the vertical lines end above it"""
+        self.content_top = min(self.content_top, self.oy + y)
 
     def name_text(self, x, y, value, anchor):
         """A scenario name next to a column; more words on more lines, centered around y"""
@@ -350,6 +358,12 @@ class ColumnDrawing:
             band = None
         y_min, y_max = min(values), max(values)
         rooms_top, rooms_bottom = label_space, (label_space if y_min < 0 else 0)
+        # The variance charts above the main chart
+        bands = panels.plan_bands(settings, model, plot_height, size, (rooms_top, rooms_bottom), y_min, y_max, self.percent_caps)
+        context_absolute_shown = "context_absolute" in bands.panels
+        panel_labels = [f"Δ{name(ref)}%" if "main_percent" in bands.panels else "",
+                        f"Δ{name(context.scenario)}%" if context and "context_percent" in bands.panels else "",
+                        f"Δ{name(context.scenario)}" if context and context_absolute_shown else ""]
 
         def scaled(v):
             return v / model.multiplier.denominator
@@ -380,7 +394,8 @@ class ColumnDrawing:
             return max([0] + [measure(w) for w in value.split()])
 
         # Names with more words are wrapped over more lines, so the longest word counts (for the name after the last month)
-        name_chars = max([3] + [max([0] + [len(w) for w in name(s).split()]) for s in model.available])
+        name_chars = max([3] + [max([0] + [len(w) for w in name(s).split()]) for s in model.available]
+                         + [max([0] + [len(w) for w in v.split()]) for v in panel_labels])
         axis_tags = axis_mode and settings.detail_labels
         delta_texts = [fmt_total_delta(t.delta)]
         if t.parts:
@@ -405,7 +420,8 @@ class ColumnDrawing:
 
         first_pair = next((m for m in model.months if m.base is not None or m.reference is not None), None)
         tag_names = [v for v in ([name(first_pair.base_scenario) if first_pair.base is not None and first_pair.base_scenario else "",
-                                  name(first_pair.reference_scenario or ref) if first_pair.reference is not None and not first_pair.filled else ""]
+                                  name(first_pair.reference_scenario or ref) if first_pair.reference is not None and not first_pair.filled else "",
+                                  name(context.scenario) if context else ""]
                                  if axis_tags and first_pair else []) if v]
         tags_px = max(longest_word_px(v) for v in tag_names) + (len(tag_names) - 1) * max(2, size * 0.3) if tag_names else 0
         # The texts under the axis are centered under the left-most column; they must not stick out on the left
@@ -432,11 +448,12 @@ class ColumnDrawing:
         months_end = lay.month_start + len(model.months) * lay.slot
         domain_max = y_min + 1 if y_max == y_min else y_max
         plot_bottom = plot_height - rooms_bottom
-        own_factor = max(0, (plot_bottom - rooms_top) / (domain_max - y_min))
+        own_factor = max(0, (plot_bottom - (bands.main_top + rooms_top)) / (domain_max - y_min))
         factor = min(own_factor, scale_factor) if scale_factor is not None else own_factor
         self.factor, self.own_factor, self.y_min, self.domain_max = factor, own_factor, y_min, domain_max
-        # The height the chart needs at a scale f: fixed_px + units * f
-        units = domain_max - y_min
+        # The height the chart needs at a scale f: fixed_px + units * f (the main chart and the context waterfall share one
+        # scale; the percentage charts take their share of the height on top)
+        units = ((domain_max - y_min) + bands.context_range) / max(0.1, 1 - bands.percent_share)
         self.last_scale = {"factor": own_factor, "value_max": domain_max, "bottom_min": y_min, "units": units,
                            "fixed_px": self.height - units * own_factor}
         self.y = lambda v: plot_bottom - (v - y_min) * factor
@@ -545,6 +562,20 @@ class ColumnDrawing:
                 month_step(base_x, m, m.waterfall_start, m.waterfall_end)
                 waterfall_number(m, center)
                 previous_end = (base_x + cw, m.waterfall_end)
+
+        # ---- the triangles of the context (IBCS): the context scenario pointing at the month columns ----
+        show_triangles = context is not None and context.monthly and show_totals and \
+            (settings.triangles == "always" or (settings.triangles == "auto" and context_absolute_shown))
+        if show_triangles:
+            triangle = max(5, min(size * 0.9, cw * 0.45))
+            style = scenario_style(context.scenario, self.plan_fill)
+            for i, m in enumerate(model.months):
+                value = m.values[context.scenario]
+                if value is not None and m.base is not None:
+                    tip_x, tip_y = self.ox + month_center(i) + lay.column_shift - cw / 2, self.oy + self.y(value)
+                    self.c.path([[(tip_x, tip_y), (tip_x - triangle, tip_y - triangle / 2), (tip_x - triangle, tip_y + triangle / 2)]],
+                                style.fill, z=3, stroke=GREY if context.scenario == "PP" else DARK, line=1)
+                    self.reach(self.y(value) - triangle / 2)
 
         # ---- the right total, stacked by part (e.g. AC + FC) ----
         right_x = lay.right_total - lay.total_bar_width / 2
@@ -691,6 +722,9 @@ class ColumnDrawing:
                 if first.reference is not None and not first.filled:
                     scenario = first.reference_scenario or ref
                     tags.append([self.y(first.reference), name(scenario), scenario])
+                context_value = first.values[context.scenario] if context else None
+                if show_triangles and context_value is not None:
+                    tags.append([self.y(context_value), name(context.scenario), context.scenario])
                 # Keep the names apart (wrapped names take more lines), pushing upwards from the lowest
                 tags.sort(key=lambda tag: -tag[0])
                 for k in range(1, len(tags)):
@@ -705,6 +739,21 @@ class ColumnDrawing:
             last = next((m for m in reversed(model.months) if m.base is not None), None)
             if last and first and last.base_scenario and last.base_scenario != first.base_scenario:
                 self.name_text(month_center(last.index) + lay.column_shift + cw / 2 + 4, self.y(last.base / 2), name(last.base_scenario), "start")
+
+        # ---- the variance charts above the main chart ----
+        def fmt_percent(v):
+            return f.delta(v, model.decimals.percent)
+
+        if context and context_absolute_shown:
+            panels.context_waterfall(self, bands.panels["context_absolute"], panel_labels[2], context.scenario, context.delta, show_value_labels,
+                                     fmt_detail_delta, fmt_total_delta)
+        if "main_percent" in bands.panels:
+            panels.pin_chart(self, bands.panels["main_percent"], panel_labels[0], ref, [m.delta_percent for m in model.months], t.delta_percent,
+                             show_value_labels, fmt_percent, self.percent_caps, "main")
+        if context and "context_percent" in bands.panels:
+            panels.pin_chart(self, bands.panels["context_percent"], panel_labels[1], context.scenario,
+                             [m.context_delta_percent for m in model.months], context.delta_percent, show_value_labels, fmt_percent,
+                             self.percent_caps, "context")
 
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
         if chart.settings.reference_numbers and show_value_labels:

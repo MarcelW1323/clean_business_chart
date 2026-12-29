@@ -114,3 +114,20 @@
 180-scaling-band-field
 23-selection-actual
 24-selection-forecast
+# Round B: the variance charts above the main chart, outliers, triangles
+127-closed-line-percent
+163-percent-outlier-length
+190-panel-story-off
+25-ibcs-05x-style
+26-all-panels
+27-context-absolute
+28-pl-py-percent
+31-all-panels-low
+32-triangles-auto-with-panel
+33-triangles-auto-without-panel
+34-triangles-always
+35-triangles-never-with-panel
+36-triangles-pl-outlined
+37-triangles-05x-labels
+38-wrapped-names
+54-percent-outlier

@@ -83,6 +83,16 @@ class ColumnSettings:
     highlight_months: list[int] = field(default_factory=list)
     # The text size in points (as in a Power BI report of 1280 pixels wide); None: automatic, about 1/80 of the width
     font_size: float | None = None
+    # The variance charts above the main chart: the waterfall of the variances with the context (e.g. ΔPY), and the
+    # variances in percent with the comparison (ΔPL%) and with the context (ΔPY%)
+    context_absolute: bool = False
+    main_percent: bool = False
+    context_percent: bool = False
+    # The storytelling delta of the context once more right of the variance chart of the context
+    panel_storydeltas: bool = True
+    # Triangles in the notation of the context at the month columns: "auto" (with the variance chart of the context),
+    # "always" or "never"
+    triangles: str = "auto"
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -109,6 +119,7 @@ class ColumnSettings:
         self._choice("scenario_labels", ("beside", "axis"))
         self._choice("axis_names", ("all", "totals"))
         self._choice("number_style", ("white", "box", "halo"))
+        self._choice("triangles", ("auto", "always", "never"))
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]
         wrong = [m for m in self.highlight_months if not 1 <= m <= 12]
         if wrong:

@@ -170,13 +170,15 @@ class Canvas:
             artist.set_clip_path(clip)
             k += 1
 
-    def path(self, polygons: list[list[tuple[float, float]]], fill: str, z: float | None = None) -> None:
-        """Filled polygons; a polygon inside another one is a hole (when drawn the other way round)"""
+    def path(self, polygons: list[list[tuple[float, float]]], fill: str, z: float | None = None, stroke: str | None = None,
+             line: float = 1) -> None:
+        """Filled polygons (with an edge in the stroke color); a polygon inside another one is a hole (when drawn the other way round)"""
         vertices, codes = [], []
         for polygon in polygons:
             vertices += [*polygon, polygon[0]]
             codes += [Path.MOVETO] + [Path.LINETO] * (len(polygon) - 1) + [Path.CLOSEPOLY]
-        self.ax.add_patch(PathPatch(Path(vertices, codes), facecolor=fill, edgecolor="none", zorder=self._z(z)))
+        self.ax.add_patch(PathPatch(Path(vertices, codes), facecolor=fill, edgecolor=stroke or "none", linewidth=self.line_points(line) if stroke else 0,
+                                    joinstyle="miter", alpha=self.opacity, zorder=self._z(z)))
 
     # ---- texts ----
 

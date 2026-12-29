@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from ._canvas import Canvas
 from ._draw_column import SELECTED, TEXT, ColumnDrawing
+from ._draw_panels import outlier_cap, percents_of
 from ._draw_values import SWATCH, ValuesDrawing, swatch, total_items
 
 # Room for the name at the top of a cell, in text lines
@@ -187,6 +188,11 @@ class Multiples:
         self.kind = chart.view
         self.cells = chart.cells
         self.numbers_shown: dict[int, bool] = {}
+        # One limit for the outliers of the percentages over all charts (each chart its own would shorten a small value in
+        # one chart and show a much larger one in full in another)
+        valid = [c.model for c in self.cells if not c.message and c.model is not None and not c.model.error]
+        self.percent_caps = {"main": outlier_cap([p for m in valid for p in percents_of(m, False)]),
+                             "context": outlier_cap([p for m in valid for p in percents_of(m, True)])}
 
     def render(self, i: int, host: tuple[float, float, float, float], extra: dict, size: float, canvas: Canvas | None = None):
         """One chart in its place (on the dry canvas unless another is given); None when it is not drawn"""
@@ -197,7 +203,7 @@ class Multiples:
         target = canvas or self.dry
         common = dict(model=cell.model, month_width=w, main_size=self.main_size)
         if self.kind == "chart":
-            drawing = ColumnDrawing(self.chart, target, hx, hy, w, h, size, **common)
+            drawing = ColumnDrawing(self.chart, target, hx, hy, w, h, size, percent_caps=self.percent_caps, **common)
         else:
             beside = total_items(cell.model) if self.chart.settings.multiples_totals == "beside" else None
             drawing = ValuesDrawing(self.chart, target, hx, hy, w, h, size, totals_beside=beside, **common)

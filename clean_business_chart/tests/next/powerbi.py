@@ -143,6 +143,11 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         scaling_band=display["scalingValue"] or None,
         light_plan_fill=display["lightPlanFill"],
         font_size=numbers["fontSize"] if numbers["fontSizeMode"] == "fixed" else None,
+        context_absolute=settings["charts"]["contextAbsolute"],
+        main_percent=settings["charts"]["mainPercent"],
+        context_percent=settings["charts"]["contextPercent"],
+        panel_storydeltas=settings["charts"]["panelStories"],
+        triangles=display["triangles"],
         highlight_months=[int(m) for m in query.get("select", [""])[0].split(",") if m],
     )
     return frame, renames, params
