@@ -109,7 +109,8 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         ac_fc=display["baseParts"],
         split_waterfall=display["splitWaterfall"],
         # The view that was shown (the harness can switch from the start view with the arrows)
-        view=case["expected"]["view"] if case["expected"]["view"] in ("chart", "values") else None,
+        view=case["expected"]["view"] if case["expected"]["view"] in ("chart", "values", "variance", "percent", "combined") else None,
+        variance_mode="waterfall" if settings["charts"]["varianceMode"] == "cumulative" else "monthly",
         language=language,
         organization=title["organization"] or None,
         measure=title["measureName"] or None,

@@ -4,7 +4,8 @@ Business Chart: the same comparisons, numbers, texts and small multiples.
 
 It computes everything (``chart.model``, ``chart.cells``, ``chart.title``, ``chart.table``) and draws the chart:
 ``chart.save("chart.png")``, ``chart.show()``, or the picture itself in Jupyter. The views: the extended chart
-(``view="chart"``) and the values (``view="values"``, the default of small multiples).
+(``view="chart"``), the values (``view="values"``, the default of small multiples), the variances (``"variance"``), the
+variances in percent (``"percent"``) and the variances above the values (``"combined"``).
 """
 
 from __future__ import annotations
@@ -365,8 +366,10 @@ class ColumnChart:
             labels = [e[0] for e in rest]
             cells.append(MultipleCell(self._text("SmallMultiples_Other", str(len(rest))), labels, False, False, False, 1, None, None,
                                       self._cell_model(labels, False)))
-        if s.multiples_total != "none" and len(self._labels) > 1:
-            average = s.multiples_total == "average"
+        # The variance charts always get the average (IBCS: in the bottom right corner)
+        total_cell = "average" if s.multiples_total == "none" and self.view in ("variance", "percent", "combined") else s.multiples_total
+        if total_cell != "none" and len(self._labels) > 1:
+            average = total_cell == "average"
             cells.append(MultipleCell(self._text("SmallMultiples_Average" if average else "SmallMultiples_Total", str(len(self._labels))),
                                       list(self._labels), average, not average, True, 1 if average else 2, None, None,
                                       self._cell_model(list(self._labels), average)))
@@ -379,15 +382,15 @@ class ColumnChart:
         the title: pieces ("text", text) and ("swatch", scenario)
         """
         model = cell.model
-        if self.settings.multiples_totals != "title" or self.view != "values" or cell.message or model is None or model.error:
+        if self.settings.multiples_totals != "title" or self.view not in ("values", "combined") or cell.message or model is None or model.error:
             return [("text", cell.shown_name)]
         from ._draw_values import total_items
-        items = total_items(model)
+        items = total_items(model, self.view, self.settings.variance_mode == "waterfall", self._formatter)
         pieces: list[tuple[str, str]] = [("text", f"{cell.shown_name} \u2013 {self._text('SmallMultiples_Totals')}" if items else cell.shown_name)]
-        for k, (scenario, value) in enumerate(items):
+        for k, item in enumerate(items):
             # Between two totals about three spaces, so each square clearly goes with the number after it
-            pieces += [("text", " " if k == 0 else "\u00a0\u00a0 "), ("swatch", scenario),
-                       ("text", "\u00a0" + self._formatter.value(value / model.multiplier.denominator, model.decimals.totals))]
+            shown = item.text if item.pattern else self._formatter.value(item.value / model.multiplier.denominator, model.decimals.totals)
+            pieces += [("text", " " if k == 0 else "\u00a0\u00a0 "), ("swatch", item), ("text", "\u00a0" + shown)]
         return pieces
 
     def _check_aggregate(self, cells: list[MultipleCell]) -> None:

@@ -108,7 +108,7 @@ def test_a_cell_header_with_the_totals():
     chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product")
     pieces = chart.cell_header(chart.cells[0])
     assert pieces[0] == ("text", "A \u2013 Totals:")
-    assert ("swatch", "FC") in pieces and ("swatch", "AC") in pieces
+    assert [value.scenario for kind, value in pieces if kind == "swatch"] == ["FC", "AC"]
 
 
 @pytest.mark.parametrize("suffix, start", [(".png", b"\x89PNG"), (".svg", b"<?xml"), (".pdf", b"%PDF")])
@@ -278,3 +278,42 @@ def test_the_small_multiples_have_one_limit_for_the_outliers():
     together = outlier_cap([p for c in chart.cells if c.model for p in percents_of(c.model, False)])
     assert together is not None and multiples.percent_caps["main"] == together
     assert chart.draw().overlapping_texts() == []
+
+
+# ---- round C: the views of the variances ----
+
+@pytest.mark.parametrize("settings", [{"variance_mode": "cumulative"}, {"view": "table"}])
+def test_the_views_are_checked(settings):
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
+
+
+@pytest.mark.parametrize("view", ["variance", "percent", "combined"])
+@pytest.mark.parametrize("variance_mode", ["monthly", "waterfall"])
+def test_the_views_of_the_variances_are_drawn(view, variance_mode):
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view=view, variance_mode=variance_mode)
+    canvas = chart.draw()
+    assert ("ΔPL%" if view == "percent" else "ΔPL") in canvas.written["chart"]
+    assert canvas.overlapping_texts() == []
+    # The title compares with PL
+    assert chart.title[-1].endswith("vs PL")
+
+
+def test_the_waterfall_of_the_variances_ends_at_the_total_variance():
+    texts = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="variance", variance_mode="waterfall").draw().written["chart"]
+    assert "+26" in texts
+    assert "+26" not in cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="variance").draw().written["chart"]
+
+
+def test_the_views_of_the_variances_always_get_the_average():
+    chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product", view="variance")
+    assert chart.cells[-1].grey and chart.cells[-1].average
+    assert not any(c.grey for c in cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product").cells)
+
+
+def test_the_totals_of_the_combined_view_have_the_comparison_and_the_variance():
+    chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product", view="combined")
+    pieces = chart.cell_header(chart.cells[0])
+    swatches = [value for kind, value in pieces if kind == "swatch"]
+    assert [s.scenario for s in swatches[:-1]] == ["PL", "FC", "AC"] and swatches[-1].pattern == "hatched"
+    assert pieces[-1] == ("text", "\u00a0+26")

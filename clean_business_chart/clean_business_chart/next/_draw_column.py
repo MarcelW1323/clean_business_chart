@@ -795,9 +795,9 @@ def draw_body(chart, canvas: Canvas, x: float, y: float, width: float, height: f
         return 0.0
     canvas.group = "chart"
     try:
-        if chart.view == "values":
+        if chart.view != "chart":
             from ._draw_values import ValuesDrawing
-            ValuesDrawing(chart, canvas, x, y, width, height, size).draw()
+            ValuesDrawing(chart, canvas, x, y, width, height, size, kind=chart.view).draw()
             return 0.0
         canvas.mark_left()
         ColumnDrawing(chart, canvas, x, y, width, height, size).draw()

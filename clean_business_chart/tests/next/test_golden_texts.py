@@ -28,7 +28,9 @@ def chart_texts(name: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     frame, renames, params = call(case)
     chart = ColumnChart(frame, columns=renames, **params)
     written = chart.draw_layout(case["size"]["width"], case["size"]["height"]).written
-    golden = case["expected"]["charts"]
+    # A chart switched to another view also has the hidden extended chart: only the chart of the view shown
+    view = case["expected"]["view"]
+    golden = [c for c in case["expected"]["charts"] if c.get("kind", view) == view]
     if chart.cells is None:
         assert len(golden) <= 1, "one chart"
         return ({"chart": golden[0]["texts"]} if golden else {}), ({"chart": written["chart"]} if "chart" in written else {})

@@ -93,6 +93,8 @@ class ColumnSettings:
     # Triangles in the notation of the context at the month columns: "auto" (with the variance chart of the context),
     # "always" or "never"
     triangles: str = "auto"
+    # The variances of the views "variance" and "combined": per month ("monthly") or cumulated from 0 ("waterfall")
+    variance_mode: str = "monthly"
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -120,6 +122,7 @@ class ColumnSettings:
         self._choice("axis_names", ("all", "totals"))
         self._choice("number_style", ("white", "box", "halo"))
         self._choice("triangles", ("auto", "always", "never"))
+        self._choice("variance_mode", ("monthly", "waterfall"))
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]
         wrong = [m for m in self.highlight_months if not 1 <= m <= 12]
         if wrong:
@@ -127,7 +130,7 @@ class ColumnSettings:
         if self.font_size is not None and not 6 <= float(self.font_size) <= 72:
             raise ValueError(f"font_size must be from 6 to 72 points, not {self.font_size!r}")
         if self.view is not None:
-            self._choice("view", ("chart", "values"))
+            self._choice("view", ("chart", "values", "variance", "percent", "combined"))
         for name in ("max_decimals", "max_percent_decimals"):
             if getattr(self, name) not in (0, 1, 2):
                 raise ValueError(f"{name} must be 0, 1 or 2, not {getattr(self, name)!r}")

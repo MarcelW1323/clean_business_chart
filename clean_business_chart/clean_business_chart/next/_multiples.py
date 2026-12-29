@@ -205,8 +205,11 @@ class Multiples:
         if self.kind == "chart":
             drawing = ColumnDrawing(self.chart, target, hx, hy, w, h, size, percent_caps=self.percent_caps, **common)
         else:
-            beside = total_items(cell.model) if self.chart.settings.multiples_totals == "beside" else None
-            drawing = ValuesDrawing(self.chart, target, hx, hy, w, h, size, totals_beside=beside, **common)
+            s = self.chart.settings
+            beside = total_items(cell.model, self.kind, s.variance_mode == "waterfall", self.chart._formatter) \
+                if s.multiples_totals == "beside" and self.kind in ("values", "combined") else None
+            drawing = ValuesDrawing(self.chart, target, hx, hy, w, h, size, totals_beside=beside, kind=self.kind,
+                                    percent_caps=self.percent_caps, **common)
         drawing.draw(**extra)
         if self.kind == "chart":
             self.numbers_shown[i] = drawing.value_labels
@@ -378,7 +381,8 @@ class Multiples:
         cell = plan.cells[i]
         own = self.render(i, cell.host, {}, size)
         plan.extras[i] = {}
-        if own is None or own.geometry is None:
+        # The percentages have no scaling indicator
+        if own is None or self.kind == "percent" or own.geometry is None:
             return
         own_zero = cell.host[1] + own.geometry["zero_y"]
         place = next((k for k, stack in enumerate(stacks) if i in stack), -1)
@@ -429,7 +433,7 @@ class Multiples:
     def draw_name(self, i: int, cell: Cell, size: float) -> None:
         """The name at the top left (4 px in), with the totals after it; cut off with "…" when it does not fit"""
         c = self.canvas
-        pieces = self.chart.cell_header(self.cells[i]) if self.kind == "values" else [("text", self.cells[i].shown_name)]
+        pieces = self.chart.cell_header(self.cells[i]) if self.kind in ("values", "combined") else [("text", self.cells[i].shown_name)]
         ascent, descent = c.ascent_descent(size)
         baseline = cell.y + (cell.name_height - (ascent + descent)) / 2 + ascent
         available = cell.width - 1 - 8
@@ -458,7 +462,7 @@ class Multiples:
         x = cell.x + 4
         for kind, value in pieces:
             if kind == "swatch":
-                swatch(c, x, baseline - box, box, value, html=True)
+                swatch(c, x, baseline - box, box, value, html=True, positive_is_good=self.chart.settings.positive_is_good)
                 x += box
             else:
                 c.text(x, baseline, value, size, TEXT)
