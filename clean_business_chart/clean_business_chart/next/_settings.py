@@ -108,6 +108,13 @@ class ColumnSettings:
     # The kind of values: amounts that add up ("values") or ratios such as percentages ("ratios": no totals nor waterfall,
     # the chart shows the variances above the values with thin columns)
     value_kind: str = "values"
+    # The table (view "table"): a header per variance column ("split") or one header over Δ and Δ% ("combined"); the
+    # calculation in the header, e.g. "ΔPY (PL1−PY)" ("auto": when the base of the context is not AC; "always", "never");
+    # green circles and red squares in front of the variances; a hatched mark in front of the forecast months of AC&FC
+    table_variance_headers: str = "split"
+    table_calculation: str = "auto"
+    table_markers: bool = True
+    table_forecast_mark: bool = False
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -139,6 +146,8 @@ class ColumnSettings:
         self._choice("ytd_color", ("grey", "black"))
         self._choice("period_layout", ("months", "quarters"))
         self._choice("value_kind", ("values", "ratios"))
+        self._choice("table_variance_headers", ("split", "combined"))
+        self._choice("table_calculation", ("auto", "always", "never"))
         if self.ytd_size not in (100, 90):
             raise ValueError(f"ytd_size must be 100 or 90 (percent), not {self.ytd_size!r}")
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]
@@ -148,7 +157,7 @@ class ColumnSettings:
         if self.font_size is not None and not 6 <= float(self.font_size) <= 72:
             raise ValueError(f"font_size must be from 6 to 72 points, not {self.font_size!r}")
         if self.view is not None:
-            self._choice("view", ("chart", "values", "variance", "percent", "combined"))
+            self._choice("view", ("chart", "values", "variance", "percent", "combined", "table"))
         for name in ("max_decimals", "max_percent_decimals"):
             if getattr(self, name) not in (0, 1, 2):
                 raise ValueError(f"{name} must be 0, 1 or 2, not {getattr(self, name)!r}")

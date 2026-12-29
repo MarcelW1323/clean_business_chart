@@ -33,4 +33,4 @@ def test_supported_cases_exist():
 def test_supported_case_is_complete(name):
     case = json.loads((GOLDEN / f"{name}.json").read_text(encoding="utf-8"))
     assert {"data", "settings", "expected"} <= case.keys()
-    assert case["expected"]["view"] in ("chart", "values", "variance", "percent", "combined")
+    assert case["expected"]["view"] in ("chart", "values", "variance", "percent", "combined", "table")

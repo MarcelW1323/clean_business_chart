@@ -19,7 +19,8 @@ from .powerbi import GOLDEN, call, load, supported_names
 pytestmark = pytest.mark.skipif(not GOLDEN.exists(), reason="the test cases are not part of the source package")
 
 def cases():
-    return supported_names()
+    # The tables have their own test (test_golden_tables)
+    return [name for name in supported_names() if load(name)["expected"]["view"] != "table"]
 
 
 def chart_texts(name: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:

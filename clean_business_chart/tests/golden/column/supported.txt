@@ -179,3 +179,15 @@
 144-ratios-quarters-extra
 145-ratios-running-month
 153-ytd-quarters
+04-acfc-pl-table
+139-quarters-table
+40-table-pl-versions
+41-table-select-nl
+44-versions-bridge-table
+51-table-combined-headers
+52-table-no-markers-fc-mark
+53-table-pl-versions-calc
+66-thousands
+98-plan-year-spread-table
+103-multiples-table
+161-multiples-years-average-error-table

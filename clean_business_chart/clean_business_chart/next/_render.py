@@ -138,11 +138,14 @@ def draw_watermark(canvas: Canvas, label: str, x: float, y: float, width: float,
                 alpha=0.12, rotation=angle, z=50, check=False)
 
 
-def render(chart, canvas: Canvas) -> list[str]:
-    """Draws the chart on the canvas; returns the problems found (overlapping texts)"""
+def render(chart, canvas: Canvas, size: float | None = None) -> list[str]:
+    """
+    Draws the chart on the canvas (the text in this size, else the size that goes with the canvas); returns the problems found
+    (overlapping texts). The table view notes in canvas.overflow how much higher the canvas must be for all of its tables.
+    """
     width = canvas.width - 2 * INSET
     height = canvas.height - 2 * INSET
-    size = font_size(width, height, chart.settings.font_size)
+    size = size or font_size(width, height, chart.settings.font_size)
     left = INSET + NAV
     main_width = width - 2 * NAV
 
@@ -170,6 +173,12 @@ def render(chart, canvas: Canvas) -> list[str]:
         # An error in place of the chart: bold, with some room around it
         message = wrap(canvas, [(chart.message, True)], main_width - 16, size)
         draw_lines(canvas, message, left + 8, body_top + 12, size, 1.4 * size)
+    elif chart.view == "table":
+        # The table and the title start at the text of the first column (the cell padding of the visual)
+        from ._draw_table import TEXT_LEFT, draw_tables
+        bottom = draw_tables(chart, canvas, left, body_top, main_width, size)
+        canvas.overflow = max(0.0, bottom - (body_top + body_height))
+        content_left = TEXT_LEFT
     else:
         from ._draw_column import draw_body
         content_left = draw_body(chart, canvas, left, body_top, main_width, body_height, size)

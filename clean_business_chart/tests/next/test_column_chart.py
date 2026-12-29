@@ -282,7 +282,7 @@ def test_the_small_multiples_have_one_limit_for_the_outliers():
 
 # ---- round C: the views of the variances ----
 
-@pytest.mark.parametrize("settings", [{"variance_mode": "cumulative"}, {"view": "table"}])
+@pytest.mark.parametrize("settings", [{"variance_mode": "cumulative"}, {"view": "matrix"}, {"table_calculation": "sometimes"}])
 def test_the_views_are_checked(settings):
     with pytest.raises(ValueError):
         cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
@@ -373,3 +373,59 @@ def test_ratios_per_quarter_use_periods_1_to_4():
     chart = cbc.next.ColumnChart(frame, columns={"Omzet": "AC"}, unit="%", value_kind="ratios", period_layout="quarters")
     assert [m.values["PL"] for m in chart.model.months] == [11, 10, 10, 10]
     assert any("periods 1 to 4" in note for note in chart.notes)
+
+
+# ---- round F: the table view ----
+
+def test_the_table_has_the_cells_of_the_visual():
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table").draw()
+    (table,) = canvas.tables
+    assert table[0] == ["Month", "PY", "PL", "AC", "FC", "AC&FC", "ΔPL", "ΔPL%", "ΔPY", "ΔPY%"]
+    assert table[2] == ["Jan", "14", "11", "15", "", "15", "+4", "+36%", "+1", "+7%"]
+    assert table[-2][0] == "Total" and table[-2][5] == "180"
+    assert canvas.overlapping_texts() == []
+
+
+@pytest.mark.parametrize("calculation, header", [("auto", "ΔPL"), ("always", "ΔPL (AC&FC−PL)")])
+def test_the_variance_headers_combined_and_with_the_calculation(calculation, header):
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table", table_variance_headers="combined",
+                                  table_calculation=calculation).draw()
+    headers = canvas.tables[0][0]
+    # One header over Δ and Δ%
+    assert headers[6] == header and len(headers) == 8
+
+
+def test_the_table_settings_are_checked():
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table", table_variance_headers="joined")
+
+
+def test_the_picture_grows_for_the_tables():
+    # Three tables (A, B and the total) do not fit 1920 x 1080: the picture becomes higher, the width stays
+    chart = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product", view="table",
+                                 multiples_total="total")
+    canvas = chart.draw()
+    assert len(canvas.tables) == 3
+    width, height = canvas.figure.get_size_inches() * canvas.figure.dpi
+    assert round(width) == 1920 and height > 1080
+    assert canvas.overlapping_texts() == []
+
+
+def test_a_table_that_fits_keeps_the_resolution():
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table").draw()
+    width, height = canvas.figure.get_size_inches() * canvas.figure.dpi
+    assert (round(width), round(height)) == (1920, 1080)
+
+
+def test_ratios_have_no_total_row():
+    from clean_business_chart.next._draw_table import TableDrawing
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="%", view="table", value_kind="ratios")
+    canvas = chart.draw()
+    with_totals = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="%", view="table")
+    assert TableDrawing(chart, canvas, chart.model, 0, 0, 15).layout.height < \
+        TableDrawing(with_totals, canvas, with_totals.model, 0, 0, 15).layout.height
+
+
+def test_the_note_on_the_compared_months():
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table", period="closed").draw()
+    assert canvas.tables and canvas.overlapping_texts() == []

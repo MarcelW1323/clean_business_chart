@@ -448,16 +448,25 @@ class ColumnChart:
     def draw(self, resolution: tuple[int, int] | None = None):
         """The picture (a matplotlib figure is in .figure) at the resolution of the settings, or the one given"""
         from ._canvas import Canvas
-        from ._render import render
-        canvas = Canvas.for_resolution(resolution or self.settings.resolution)
-        render(self, canvas)
-        return canvas
+        return self._drawn(Canvas.for_resolution(resolution or self.settings.resolution))
 
     def draw_layout(self, width: float, height: float, scale: float = 1):
         """The picture made at a layout of its own size (the gallery: the size of a Power BI preview)"""
         from ._canvas import Canvas
-        from ._render import render
-        canvas = Canvas(width, height, scale)
+        return self._drawn(Canvas(width, height, scale))
+
+    def _drawn(self, canvas):
+        """Draws on the canvas; the table view makes the picture higher when its tables need more room (a picture cannot scroll)"""
+        from ._canvas import Canvas
+        from ._render import INSET, font_size, render
+        if self.view == "table" and not self.message:
+            size = font_size(canvas.width - 2 * INSET, canvas.height - 2 * INSET, self.settings.font_size)
+            dry = canvas.dry()
+            render(self, dry, size)
+            if dry.overflow > 0:
+                canvas = Canvas(canvas.width, canvas.height + dry.overflow, canvas.scale)
+            render(self, canvas, size)
+            return canvas
         render(self, canvas)
         return canvas
 

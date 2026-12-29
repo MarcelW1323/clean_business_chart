@@ -15,7 +15,7 @@ from matplotlib import patheffects
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, findfont
-from matplotlib.patches import PathPatch, Rectangle
+from matplotlib.patches import Ellipse, PathPatch, Rectangle
 from matplotlib.path import Path
 
 LAYOUT_WIDTH = 1280
@@ -89,6 +89,9 @@ class Canvas:
         self.left_edge = float("inf")
         # Everything drawn is this much transparent (e.g. the realized months once more in a second waterfall)
         self.opacity = 1.0
+        # The table view: the texts of every table drawn, row by row; how much more height the tables need
+        self.tables: list[list[list[str]]] = []
+        self.overflow = 0.0
 
     @classmethod
     def for_resolution(cls, resolution: tuple[int, int]) -> Canvas:
@@ -169,6 +172,24 @@ class Canvas:
                                      solid_capstyle="butt", alpha=self.opacity)
             artist.set_clip_path(clip)
             k += 1
+
+    def circle(self, cx: float, cy: float, d: float, fill: str | None = None, stroke: str | None = None, line: float = 1,
+               z: float | None = None, hatch: tuple[str, float, float] | None = None) -> None:
+        """A circle of diameter d; hatched: diagonal lines (color, spacing, width) inside it"""
+        patch = Ellipse((cx, cy), d, d, facecolor=fill or "none", edgecolor=stroke or "none", linewidth=self.line_points(line) if stroke else 0,
+                        alpha=self.opacity, zorder=self._z(z))
+        self.ax.add_patch(patch)
+        if hatch:
+            color, spacing, width = hatch
+            step = spacing * 2 ** 0.5
+            x, y = cx - d / 2, cy - d / 2
+            k = 0
+            while -d + k * step < 2 * d:
+                x0 = x - d + k * step
+                (artist,) = self.ax.plot([x0, x0 + d], [y + d, y], color=color, linewidth=self.line_points(width), zorder=self._z(z),
+                                         solid_capstyle="butt", alpha=self.opacity)
+                artist.set_clip_path(patch)
+                k += 1
 
     def path(self, polygons: list[list[tuple[float, float]]], fill: str, z: float | None = None, stroke: str | None = None,
              line: float = 1) -> None:
@@ -283,6 +304,8 @@ class DryCanvas(Canvas):
         self._order = 0
         self.left_edge = float("inf")
         self.opacity = 1.0
+        self.tables = []
+        self.overflow = 0.0
 
     def rect(self, x, y, w, h, fill=None, stroke=None, line=1, alpha=1, z=None, clip=None, dash=None):
         return None
@@ -294,6 +317,9 @@ class DryCanvas(Canvas):
         return None
 
     def path(self, *args, **kwargs) -> None:
+        return None
+
+    def circle(self, *args, **kwargs) -> None:
         return None
 
     def text(self, x, y, text, size, color="black", anchor="start", baseline="alphabetic", weight="normal", style="normal", alpha=1,
