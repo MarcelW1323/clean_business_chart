@@ -132,6 +132,9 @@ class ColumnChart:
         if s.multiples:
             self._labels, self._years = self._data.multiple_labels()
         self.view = s.view or ("values" if s.multiples else "chart")
+        # Ratios have no totals nor waterfall: the extended chart is the chart of the values and the variances
+        if s.value_kind == "ratios" and self.view == "chart":
+            self.view = "combined"
         self.cells: list[MultipleCell] | None = self._multiple_cells() if s.multiples else None
         self.title: list[str] = self._title_lines()
         self.notes: list[str] = self._notes()
@@ -156,7 +159,7 @@ class ColumnChart:
             comparison=s.comparison, period=s.period, context=s.context, previous_period=s.previous_period,
             spread_plan_year=s.spread_plan_year, split_waterfall=s.split_waterfall, ac_fc=s.ac_fc,
             max_decimals=s.max_decimals, max_percent_decimals=s.max_percent_decimals, names=s.names,
-            base_name=s.base_name, reference_name=s.reference_name)
+            base_name=s.base_name, reference_name=s.reference_name, quarters=s.period_layout == "quarters", ratio=s.value_kind == "ratios")
         return replace(options, **changes)
 
     def base_text(self, model: ChartModel | None = None) -> str:
@@ -182,10 +185,14 @@ class ColumnChart:
         model = self.model
         if not model.year or model.period.complete or not model.comparison_available:
             return model.year
+        if len(model.months) == 4:
+            return f"{model.year}-Q{model.period.first + 1}..{model.year}-Q{model.period.last + 1}"
         return f"{model.year}-{model.period.first + 1:02d}..{model.year}-{model.period.last + 1:02d}"
 
     def month_labels(self, visual_width: float, size: float) -> list[str]:
         """The month names under the columns: three letters, or one when a month is too narrow (or when chosen)"""
+        if self.settings.period_layout == "quarters":
+            return ["Q1", "Q2", "Q3", "Q4"]
         long = MONTHS[self.settings.language]
         fits = visual_width / 20 >= size * 2.2
         return list(long) if self.settings.month_labels == "3" and fits else [name[0] for name in long]
@@ -195,6 +202,8 @@ class ColumnChart:
         model = model or self.model
         long = MONTHS[self.settings.language]
         if not model.period.complete:
+            if len(model.months) == 4:
+                return f"Q{model.period.first + 1}..Q{model.period.last + 1}"
             return f"{long[model.period.first]}..{long[model.period.last]}"
         return model.year or self._text("Table_Total")
 
@@ -210,6 +219,8 @@ class ColumnChart:
         style = self.settings.part_labels
 
         def name(index: int) -> str:
+            if self.settings.period_layout == "quarters":
+                return f"Q{index + 1}"
             return str(index + 1) if style == "short" else f"{index + 1:02d}" if style == "numbers" else MONTHS[self.settings.language][index]
         ordered = sorted(set(months))
         runs, start = [], 0
@@ -382,7 +393,9 @@ class ColumnChart:
         the title: pieces ("text", text) and ("swatch", scenario)
         """
         model = cell.model
-        if self.settings.multiples_totals != "title" or self.view not in ("values", "combined") or cell.message or model is None or model.error:
+        # Ratios do not add up: no totals
+        if self.settings.multiples_totals != "title" or self.settings.value_kind == "ratios" or self.view not in ("values", "combined") \
+                or cell.message or model is None or model.error:
             return [("text", cell.shown_name)]
         from ._draw_values import total_items
         items = total_items(model, self.view, self.settings.variance_mode == "waterfall", self._formatter)

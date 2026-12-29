@@ -152,7 +152,9 @@ class ValuesDrawing(ColumnDrawing):
         show_values = kind in ("values", "combined")
         show_reference = kind == "combined"
         show_variance = kind in ("variance", "combined")
-        waterfall = show_variance and settings.variance_mode == "waterfall"
+        # Ratios: no waterfall (variances of ratios do not add up) and thin columns
+        ratio = settings.value_kind == "ratios"
+        waterfall = show_variance and settings.variance_mode == "waterfall" and not ratio
         show_percent = kind == "percent"
 
         # ---- the names of the scenarios next to the first and the last month pair (an inline legend) ----
@@ -203,7 +205,7 @@ class ValuesDrawing(ColumnDrawing):
         slots = len(months)
         unit = max(1, (self.width - label_left - label_right) / (12 + (0.45 if story_delta is not None else 0)))
         slot = unit if slots == 12 else 1.1 * unit
-        column_width = slot * 0.65
+        column_width = slot * (0.35 if ratio else 0.65)
         shift = column_width * 0.125 if show_reference else 0
         month_start = label_left
 

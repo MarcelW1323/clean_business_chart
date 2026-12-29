@@ -103,6 +103,11 @@ class ColumnSettings:
     ytd_size: int = 100
     ytd_ac_name: str | None = None
     ytd_fc_name: str | None = None
+    # The months as they are ("months") or put together in quarters Q1..Q4 ("quarters")
+    period_layout: str = "months"
+    # The kind of values: amounts that add up ("values") or ratios such as percentages ("ratios": no totals nor waterfall,
+    # the chart shows the variances above the values with thin columns)
+    value_kind: str = "values"
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -132,6 +137,8 @@ class ColumnSettings:
         self._choice("triangles", ("auto", "always", "never"))
         self._choice("variance_mode", ("monthly", "waterfall"))
         self._choice("ytd_color", ("grey", "black"))
+        self._choice("period_layout", ("months", "quarters"))
+        self._choice("value_kind", ("values", "ratios"))
         if self.ytd_size not in (100, 90):
             raise ValueError(f"ytd_size must be 100 or 90 (percent), not {self.ytd_size!r}")
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]

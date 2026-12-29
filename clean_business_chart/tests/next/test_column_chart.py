@@ -339,3 +339,37 @@ def test_the_ytd_columns_have_their_names_and_numbers():
 def test_no_ytd_columns_without_actuals_as_the_base():
     chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", comparison="PL_PY", ytd_columns=True)
     assert "AC ytd" not in chart.draw().written["chart"]
+
+
+# ---- round E: quarters and ratios ----
+
+@pytest.mark.parametrize("settings", [{"period_layout": "weeks"}, {"value_kind": "percent"}])
+def test_quarters_and_ratios_are_checked(settings):
+    with pytest.raises(ValueError):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)
+
+
+def test_the_months_put_together_in_quarters():
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", period_layout="quarters")
+    months = chart.model.months
+    assert len(months) == 4
+    # Q1 = Jan + Feb + Mar of the actuals, Q3 the actuals of Jul and Aug with the forecast of Sep on top of them
+    assert months[0].base == pytest.approx(44e6) and months[0].base_scenario == "AC"
+    assert months[2].base_scenario == "FC" and months[2].actual_part == pytest.approx(28e6)
+    assert {"Q1", "Q4"} <= set(chart.draw().written["chart"])
+
+
+def test_ratios_have_no_totals_nor_waterfall():
+    frame = data().assign(**{c: lambda d, c=c: d[c] / 1e6 for c in ("PY", "PL", "Omzet", "FC")})
+    chart = cbc.next.ColumnChart(frame, columns={"Omzet": "AC"}, unit="%", measure="Profit", value_kind="ratios")
+    assert chart.view == "combined"
+    assert "Profit in %" in chart.title
+    texts = chart.draw().written["chart"]
+    assert "ΔPL" in texts and "2025" not in texts
+
+
+def test_ratios_per_quarter_use_periods_1_to_4():
+    frame = data().assign(**{c: lambda d, c=c: d[c] / 1e6 for c in ("PY", "PL", "Omzet", "FC")})
+    chart = cbc.next.ColumnChart(frame, columns={"Omzet": "AC"}, unit="%", value_kind="ratios", period_layout="quarters")
+    assert [m.values["PL"] for m in chart.model.months] == [11, 10, 10, 10]
+    assert any("periods 1 to 4" in note for note in chart.notes)

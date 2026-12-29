@@ -155,6 +155,8 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         ytd_size=int(settings["ytd"]["size"]),
         ytd_ac_name=settings["ytd"]["acName"] or None,
         ytd_fc_name=settings["ytd"]["fcName"] or None,
+        period_layout=settings["months"]["periodLayout"],
+        value_kind=display["valueKind"],
         highlight_months=[int(m) for m in query.get("select", [""])[0].split(",") if m],
     )
     return frame, renames, params

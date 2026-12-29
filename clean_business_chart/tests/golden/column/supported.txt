@@ -169,3 +169,13 @@
 176-ytd-grey-90
 177-ytd-own-names
 178-ytd-decimals
+# Round E: quarters and ratios
+136-quarters
+137-quarters-running-month
+138-quarters-split-waterfall
+140-quarters-simple
+142-ratios
+143-ratios-quarters
+144-ratios-quarters-extra
+145-ratios-running-month
+153-ytd-quarters

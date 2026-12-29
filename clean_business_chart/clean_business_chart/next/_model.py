@@ -182,6 +182,11 @@ class ModelOptions:
     common_period: tuple[list[int], int] | None = None
     # Small multiples: the same multiplier and decimals in every chart
     shared: tuple[Multiplier, Decimals] | None = None
+    # The months put together in quarters (Q1..Q4)
+    quarters: bool = False
+    # Ratios (percentages): they do not add up; with quarters periods 1..4 of the data are the quarters themselves, and a
+    # running period (actuals and forecast) shows the forecast only
+    ratio: bool = False
 
 
 def percent_of(delta: float, reference: float) -> float | None:
@@ -227,7 +232,7 @@ def _spread_plan_year(input: ModelInput) -> ModelInput:
 
 
 def _fill_comparison(months: list[MonthPoint], comparison: Comparison, period: str, last_closed_month: int | None,
-                     available: list[str], base_without_reference: bool, no_monthly_reference: bool, ac_fc: str) -> int:
+                     available: list[str], base_without_reference: bool, no_monthly_reference: bool, ac_fc: str, ratio: bool = False) -> int:
     """
     Per month the base, the reference and the variance. For AC the actuals run up to the last-closed month (the
     given one, else the last month with an actual other than 0); in "whole year" mode the months after it are
@@ -253,9 +258,10 @@ def _fill_comparison(months: list[MonthPoint], comparison: Comparison, period: s
                 if filler:
                     m.base = m.values[filler]
                     m.base_scenario = filler
-                    # The running month: actuals so far as well as the forecast
+                    # The running month: actuals so far as well as the forecast (ratios: the forecast only, the month is
+                    # not finished)
                     actual = m.values["AC"] if "AC" in available else None
-                    if filler == "FC" and actual is not None and actual != 0 and m.base is not None:
+                    if not ratio and filler == "FC" and actual is not None and actual != 0 and m.base is not None:
                         m.actual_part = actual
                         m.forecast_part = m.base if ac_fc == "stacked" else None
                         m.base = actual + m.base if ac_fc == "stacked" else max(actual, m.base)
@@ -294,8 +300,11 @@ def build_model(delivered: ModelInput, options: ModelOptions) -> ChartModel:
     available = input.available
     common = options.common_period
     months: list[MonthPoint] = []
+    # Ratios per quarter: periods 1..4 of the data are Q1..Q4; periods 5..12 are left out (with a note when they have data)
+    ratio_quarters = options.ratio and options.quarters
+    ratio_quarter_extra = ratio_quarters and any(m.month > 4 and any(v is not None for v in m.values.values()) for m in input.months)
     for i in range(12):
-        source = next((m for m in input.months if m.month == i + 1), None)
+        source = None if ratio_quarters and i >= 4 else next((m for m in input.months if m.month == i + 1), None)
         values = dict(source.values) if source else empty_values()
         # The common period of the small multiples: a month in it without data counts as 0
         in_common = common is not None and i in common[0]
@@ -315,7 +324,7 @@ def build_model(delivered: ModelInput, options: ModelOptions) -> ChartModel:
         last_closed_month = common[1] + 1
     last_closed = -1 if bridge_missing else _fill_comparison(
         months, comparison, options.period, last_closed_month, available,
-        actual_only_reference or annual_reference, annual_reference, options.ac_fc)
+        actual_only_reference or annual_reference, annual_reference, options.ac_fc, options.ratio)
 
     # Version comparison: AC1 equal to AC2 in all months before the last-closed month shows no variance there
     if comparison.reference_fillers:
@@ -324,6 +333,16 @@ def build_model(delivered: ModelInput, options: ModelOptions) -> ChartModel:
             for m in earlier:
                 m.delta = None
                 m.delta_percent = None
+
+    # Quarters: the months put together (Q1..Q4); a quarter is closed when all its months are. Ratios do not add up: their
+    # periods 1..4 are the quarters already
+    if ratio_quarters:
+        del months[4:]
+        if ratio_quarter_extra:
+            warnings.append("Note_RatioQuarterPeriods")
+    elif options.quarters:
+        months[:] = to_quarters(months)
+        last_closed = (last_closed + 1) // 3 - 1
 
     included = [m for m in months if m.included]
     compared = [m for m in included if m.delta is not None]
@@ -513,6 +532,46 @@ def build_model(delivered: ModelInput, options: ModelOptions) -> ChartModel:
     for i, m in enumerate(months):
         m.ytd = ytd[i] if ytd else None
     return model
+
+
+def to_quarters(months: list[MonthPoint]) -> list[MonthPoint]:
+    """
+    The months put together in quarters: the values, the base, the reference and the variance added up. A quarter with
+    actuals and forecast (the last-closed month in it, or a running month) has its actuals as its actual part, like a
+    running month, so it is drawn and its variance split in the same way.
+    """
+    def add(values) -> float | None:
+        values = list(values)
+        return sum(v or 0 for v in values) if any(v is not None for v in values) else None
+
+    quarters = []
+    for q in range(4):
+        group = months[q * 3:q * 3 + 3]
+        values = {s: add(m.values[s] for m in group) for s in empty_values()}
+        with_forecast = any(m.base_scenario == "FC" or m.actual_part is not None for m in group)
+        actual = add([m.base if m.base_scenario == "AC" else None for m in group] + [m.actual_part for m in group])
+        delta = add(m.delta for m in group)
+        compared_reference = add(m.reference for m in group if m.delta is not None)
+        included = [m for m in group if m.included]
+        base = add(m.base for m in group)
+        # The forecast months add up above the actuals, unless a running month in it overlaps
+        stacked = not any(m.actual_part is not None and m.forecast_part is None for m in group)
+        quarters.append(MonthPoint(
+            index=q,
+            has_data=any(m.has_data for m in group),
+            values=values,
+            base=base,
+            base_scenario="FC" if with_forecast else next((m.base_scenario for m in group if m.base_scenario is not None), None),
+            actual_part=actual if with_forecast and actual is not None and actual != 0 else None,
+            forecast_part=base - actual if with_forecast and actual is not None and actual != 0 and stacked else None,
+            reference=add(m.reference for m in group),
+            reference_scenario=next((m.reference_scenario for m in group if m.reference_scenario is not None), None),
+            included=len(included) > 0,
+            filled=len(included) > 0 and all(m.filled for m in included),
+            delta=delta,
+            delta_percent=percent_of(delta, compared_reference) if delta is not None and compared_reference is not None else None,
+        ))
+    return quarters
 
 
 def ytd_columns(model: ChartModel) -> list[YtdColumn | None] | None:
