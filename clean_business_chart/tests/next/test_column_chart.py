@@ -429,3 +429,47 @@ def test_ratios_have_no_total_row():
 def test_the_note_on_the_compared_months():
     canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table", period="closed").draw()
     assert canvas.tables and canvas.overlapping_texts() == []
+
+
+# ---- round G: annotations and markers ----
+
+def test_the_storytelling_variance_with_its_percentage_and_ellipses():
+    chart = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", annotations_ellipses=["value:3", "story:main", "total"],
+                                 annotations_story_percent=["main"], annotations_story_colors={"main": "attention"})
+    canvas = chart.draw()
+    assert "+26 (+17%)" in canvas.written["chart"]
+    assert canvas.overlapping_texts() == []
+
+
+def test_markers_are_drawn_with_their_numbers():
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", annotations_markers=[(1, 5), (2, "chart", 0.93, 0.5)],
+                                  annotations_marker_style="open").draw()
+    assert {"1", "2"} <= set(canvas.written["chart"])
+
+
+def test_a_marker_in_the_table():
+    canvas = cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", view="table", annotations_markers=[(1, "table:Month:3")],
+                                  annotations_ellipses=["table:AC:3", "table:ΔPL:total"]).draw()
+    assert canvas.tables[0][4][0] == "Mar1"
+
+
+def test_annotations_of_a_small_multiple():
+    canvas = cbc.next.ColumnChart(products(), columns={"Omzet": "AC"}, unit="USD", multiples="Product",
+                                  annotations_markers=[(1, "B|5")], annotations_ellipses=["A|value:3"]).draw()
+    assert "1" in canvas.written[1] and "1" not in canvas.written[0]
+
+
+@pytest.mark.parametrize("settings, message", [
+    ({"annotations_ellipses": ["value:13"]}, "is not known"),
+    ({"annotations_ellipses": ["march"]}, "is not known"),
+    ({"annotations_story_percent": ["total"]}, "is not known"),
+    ({"annotations_story_colors": {"main": "blue"}}, "is not known"),
+    ({"annotations_markers": [(10, 5)]}, "1 to 9"),
+    ({"annotations_markers": [(1, 5), (1, 6)]}, "used twice"),
+    ({"annotations_markers": [(1, "somewhere")]}, "a month"),
+    ({"annotations_marker_style": "round"}, "annotations_marker_style"),
+    ({"annotations_ellipses": ["C|value:3"]}, "not a small multiple"),
+])
+def test_annotations_are_checked(settings, message):
+    with pytest.raises(ValueError, match=message):
+        cbc.next.ColumnChart(data(), columns={"Omzet": "AC"}, unit="USD", **settings)

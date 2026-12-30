@@ -265,8 +265,8 @@ class ValuesDrawing(ColumnDrawing):
         if vy:
             self.y = vy
 
-        def value_label(x, y, content, up, halo=None):
-            self.text(x, y - 4 if up else y + 4, content, "middle", "alphabetic" if up else "hanging", **({"halo": halo} if halo else {}))
+        def value_label(x, y, content, up, halo=None, key=None):
+            self.text(x, y - 4 if up else y + 4, content, "middle", "alphabetic" if up else "hanging", **({"halo": halo} if halo else {}), key=key)
 
         def delta_column(x, width, delta, hatched, start=0.0):
             self.delta_bar_at(x, width, dy(start), dy(start + delta), delta, hatched)
@@ -283,10 +283,11 @@ class ValuesDrawing(ColumnDrawing):
         # The numbers of the pins: kept apart from each other before they are drawn
         pin_labels: list[dict] = []
 
-        def pin_label(x, y, content, up):
-            pin_labels.append({"x": x, "y": y - 4 if up else y + 4, "text": content, "baseline": "alphabetic" if up else "hanging", "up": up})
+        def pin_label(x, y, content, up, key=None):
+            pin_labels.append({"x": x, "y": y - 4 if up else y + 4, "text": content, "baseline": "alphabetic" if up else "hanging", "up": up,
+                               "key": key})
 
-        def pin(x, p, square):
+        def pin(x, p, square, key=None):
             color = GOOD if (p >= 0) == settings.positive_is_good else BAD
             up = p >= 0
             stem = max(2, column_width * 0.12)
@@ -308,7 +309,7 @@ class ValuesDrawing(ColumnDrawing):
                 stem_end = end + inward * (size * 1.2 + 4)
                 if (stem_end - zero) * inward < 0:
                     self.rect(x - stem / 2, min(zero, stem_end), stem, max(1, abs(zero - stem_end)), fill=color, z=2)
-                pin_label(x, stem_end, fmt_percent(p), up)
+                pin_label(x, stem_end, fmt_percent(p), up, key)
                 return
             end = py(p)
             self.rect(x - stem / 2, min(zero, end), stem, max(1, abs(zero - end)), fill=color, z=2)
@@ -319,7 +320,7 @@ class ValuesDrawing(ColumnDrawing):
                 self.rect(x - marker / 2, end - marker / 2, marker, marker, stroke=DARK, line=1.2, z=2)
             else:
                 self.rect(x - marker / 2, end - marker / 2, marker, marker, fill=style.fill, stroke=DARK, line=1.2, z=2)
-            pin_label(x, end - marker / 2 if up else end + marker / 2, fmt_percent(p), up)
+            pin_label(x, end - marker / 2 if up else end + marker / 2, fmt_percent(p), up, key)
 
         # ---- the months ----
         labels = chart.month_labels(self.month_width, self.main_size)
@@ -336,13 +337,13 @@ class ValuesDrawing(ColumnDrawing):
                         self.bar(base_x, column_width, 0, m.actual_part, "AC", selected)
                         self.bar(base_x, column_width, m.actual_part, m.base, "FC", selected)
                         self.column_number(center(i) + shift, vy(m.actual_part / 2), column_width, abs(vy(0) - vy(m.actual_part)),
-                                           fmt_detail(m.actual_part), True)
+                                           fmt_detail(m.actual_part), True, f"ac:{m.index + 1}")
                         if m.forecast_part is not None:
                             self.column_number(center(i) + shift, vy((m.actual_part + m.base) / 2), column_width, abs(vy(m.actual_part) - vy(m.base)),
-                                               fmt_detail(m.forecast_part), False)
+                                               fmt_detail(m.forecast_part), False, f"fc:{m.index + 1}")
                     else:
                         self.bar(base_x, column_width, 0, m.base, "AC" if m.actual_part is not None else m.base_scenario, selected)
-                    value_label(center(i) + shift, vy(m.base), fmt_detail(m.base), m.base >= 0)
+                    value_label(center(i) + shift, vy(m.base), fmt_detail(m.base), m.base >= 0, key=f"value:{m.index + 1}")
             if dy and m.delta is not None and waterfall and id(m) in step_of:
                 k = step_of[id(m)]
                 _, start, end = steps[k]
@@ -351,12 +352,12 @@ class ValuesDrawing(ColumnDrawing):
                     previous_right = center(steps[k - 1][0].index) + shift + column_width / 2
                     self.line(previous_right, dy(start), base_x, dy(start), LINE, 1, z=1)
                 # In the waterfall the number often lies on the axis or a connector line: a stronger halo
-                value_label(center(i) + shift, dy(end), fmt_delta(m.delta), m.delta >= 0, WATERFALL_HALO)
+                value_label(center(i) + shift, dy(end), fmt_delta(m.delta), m.delta >= 0, WATERFALL_HALO, key=f"delta:{m.index + 1}")
             elif dy and m.delta is not None:
                 delta_step(base_x, m, 0)
-                value_label(center(i) + shift, dy(m.delta), fmt_delta(m.delta), m.delta >= 0)
+                value_label(center(i) + shift, dy(m.delta), fmt_delta(m.delta), m.delta >= 0, key=f"delta:{m.index + 1}")
             if py and m.delta_percent is not None and m.base_scenario:
-                pin(center(i) + shift, m.delta_percent, m.base_scenario)
+                pin(center(i) + shift, m.delta_percent, m.base_scenario, f"delta%:{m.index + 1}")
             self.text(center(i) + shift, plot_height + size + 2, labels[m.index], halo=0)
         months_end = month_start + slots * slot
 
@@ -422,7 +423,7 @@ class ValuesDrawing(ColumnDrawing):
                 self.line(last_right, dy(story_delta), story_x + story_width, dy(story_delta), LINE, 1, z=1)
                 color = GOOD if (story_delta >= 0) == settings.positive_is_good else BAD
                 self.rect(story_x, min(dy(0), dy(story_delta)), max(1, story_width), max(1, abs(dy(0) - dy(story_delta))), fill=color, z=3)
-                self.text(story_x + story_width + 4, dy(story_delta / 2), story_text, "start", "middle")
+                self.text(story_x + story_width + 4, dy(story_delta / 2), story_text, "start", "middle", key="story:main")
         if py:
             panels.scenario_axis(self, month_start, months_end, py(0), ref)
             self.text(month_start - 6, py(0), f"\u0394{reference_name}%", "end", "middle")
@@ -433,7 +434,7 @@ class ValuesDrawing(ColumnDrawing):
 
         panels.separate_labels(pin_labels, box_of, 0, plot_height)
         for label in pin_labels:
-            self.text(label["x"], label["y"], label["text"], "middle", label["baseline"])
+            self.text(label["x"], label["y"], label["text"], "middle", label["baseline"], key=label["key"])
 
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
         if settings.reference_numbers and vy and show_reference:
@@ -450,4 +451,7 @@ class ValuesDrawing(ColumnDrawing):
                 baseline = "alphabetic" if up else "hanging"
                 box = self.c.text_box(self.ox + x, self.oy + yy, fmt_detail(r), size, "middle", baseline)
                 if self.c.is_free(box, self.ox, self.oy, self.ox + self.width, self.oy + self.height):
-                    self.text(x, yy, fmt_detail(r), "middle", baseline)
+                    self.text(x, yy, fmt_detail(r), "middle", baseline, key=f"reference:{m.index + 1}")
+
+        # ---- the numbered markers, on top of everything ----
+        self.draw_markers(lambda index, fx: center(index) - slot / 2 + fx * slot)

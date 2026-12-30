@@ -135,6 +135,12 @@ class ColumnChart:
         # Ratios have no totals nor waterfall: the extended chart is the chart of the values and the variances
         if s.value_kind == "ratios" and self.view == "chart":
             self.view = "combined"
+        from ._annotations import Annotations
+        self.annotations = Annotations(s)
+        unknown = sorted(self.annotations.multiples() - set(self._labels)) if s.multiples else sorted(self.annotations.multiples())
+        if unknown:
+            raise ValueError(f"annotations: {unknown[0]!r} is not a small multiple" +
+                             (f" (they are {', '.join(map(repr, self._labels[:5]))})" if self._labels else " (there are none)"))
         self.cells: list[MultipleCell] | None = self._multiple_cells() if s.multiples else None
         self.title: list[str] = self._title_lines()
         self.notes: list[str] = self._notes()

@@ -162,5 +162,79 @@ def call(case: dict) -> tuple[pd.DataFrame | None, dict[str, str], dict]:
         period_layout=settings["months"]["periodLayout"],
         value_kind=display["valueKind"],
         highlight_months=[int(m) for m in query.get("select", [""])[0].split(",") if m],
+        annotations_marker_style=settings["interaction"]["markerStyle"],
+        **annotations(settings["annotations"]),
     )
     return frame, renames, params
+
+
+# ---- the annotations: the keys of the visual ("c|m2|base", month 0 is January) as the names of Python ("value:3") ----
+
+MONTH_WHAT = {"base": "value", "ac": "ac", "fc": "fc", "delta": "delta", "ref": "reference", "ytd": "ytd", "pct": "delta%",
+              "ctxpct": "context%", "ctxdelta": "context", "percent": "delta%"}
+TOTAL_KEYS = {"total|base": "total", "pct|total": "delta%:total", "ctxpct|total": "context%:total", "ctxpanel|total": "context:total"}
+VIEWS = ("values", "variance", "percent", "combined")
+
+
+def _prefix(key: str) -> tuple[str, str, str]:
+    """The view ("c" or "t"), the small multiple ("Product A|" or "") and the rest of a key"""
+    view, rest = key.split("|", 1)
+    m = re.match(r"sm:([^|]*)\|(.*)", rest)
+    return (view, m.group(1) + "|", m.group(2)) if m else (view, "", rest)
+
+
+def annotation_name(key: str) -> str:
+    view, multiple, rest = _prefix(key)
+    if view == "t":
+        row, header = rest.split("|", 1)
+        return f"{multiple}table:{header}:{'total' if row == 'total' else int(row[1:]) + 1}"
+    parts = rest.split("|")
+    if parts[0] in VIEWS:
+        if parts[1:] == ["story"]:
+            return f"{multiple}story:main"
+        if parts[1] == "total":
+            return f"{multiple}{'delta:total' if parts[2] == 'delta' else 'delta%:total'}"
+        parts = parts[1:]
+    if re.fullmatch(r"m\d+", parts[0]):
+        return f"{multiple}{MONTH_WHAT[parts[1]]}:{int(parts[0][1:]) + 1}"
+    if "|".join(parts) in TOTAL_KEYS:
+        return multiple + TOTAL_KEYS["|".join(parts)]
+    if parts[0] == "right":
+        return f"{multiple}total:{parts[1]}"
+    if parts[0] == "left":
+        if len(parts) == 3:
+            return f"{multiple}part:{parts[1]}" + (f":{int(parts[2]) + 1}" if parts[2] else "")
+        return f"{multiple}left:{parts[1]}"
+    raise ValueError(f"unknown annotation key {key!r}")
+
+
+def marker_place(anchor: str) -> str | int:
+    view, multiple, rest = _prefix(anchor)
+    if view == "t":
+        return annotation_name(anchor)
+    parts = rest.split("|")
+    if parts[0] in VIEWS:
+        parts = parts[1:]
+    where = "chart" if parts == ["chart"] else int(parts[0][1:]) + 1
+    return f"{multiple}{where}" if multiple else where
+
+
+def annotations(saved: dict) -> dict:
+    """The saved state of the visual (ellipses, percentages, colors) and its markers as the parameters of Python"""
+    state = json.loads(saved["state"]) if saved["state"] else {}
+    ellipses, percents, colors = [], [], {}
+    for key, value in state.items():
+        view, multiple, rest = _prefix(key)
+        story = re.fullmatch(r"story\|(main|parts|context)(bar)?", rest)
+        if story and story.group(2):
+            colors[multiple + story.group(1)] = "attention" if value == 1 else "muted"
+        elif story:
+            if value in (1, 3):
+                ellipses.append(f"{multiple}story:{story.group(1)}")
+            if value in (2, 3):
+                percents.append(multiple + story.group(1))
+        elif value == 1:
+            ellipses.append(annotation_name(key))
+    markers = [(m["n"], marker_place(m["anchor"]), m["fx"], m["fy"]) for m in (json.loads(saved["markers"]) if saved["markers"] else [])]
+    return {"annotations_ellipses": ellipses, "annotations_story_percent": percents, "annotations_story_colors": colors,
+            "annotations_markers": markers}

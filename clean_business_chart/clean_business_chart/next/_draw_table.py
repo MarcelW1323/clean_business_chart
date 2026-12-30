@@ -135,13 +135,21 @@ def cell_text(chart, model: ChartModel, value: object, kind: str) -> str:
     return "" if value is None else str(value)
 
 
-def grid_of(chart, model: ChartModel) -> list[list[str]]:
-    """The texts of the table, row by row as the visual has them (the notation rows empty, a combined header once)"""
+def grid_of(chart, model: ChartModel, ann=None) -> list[list[str]]:
+    """
+    The texts of the table, row by row as the visual has them (the notation rows empty, a combined header once, the number of
+    a marker after the text of its cell)
+    """
     columns = table_columns(chart, model)
     shown = header_cells(chart, columns)
+
+    def with_marker(text: str, header: str, row: int | str) -> str:
+        marker = ann.cell_marker(header, row) if ann else None
+        return text + (str(marker.n) if marker else "")
+
     rows = [[text for text, _, _ in shown], [""] * len(shown)]
-    rows += [[cell_text(chart, model, c.month(m), c.kind) for c in columns] for m in model.months]
-    rows += [[cell_text(chart, model, c.total, c.kind) for c in columns], [""] * len(shown)]
+    rows += [[with_marker(cell_text(chart, model, c.month(m), c.kind), c.header, m.index + 1) for c in columns] for m in model.months]
+    rows += [[with_marker(cell_text(chart, model, c.total, c.kind), c.header, "total") for c in columns], [""] * len(shown)]
     return rows
 
 
@@ -167,9 +175,10 @@ class TableLayout:
 class TableDrawing:
     """One table from (x, y): its layout in the sizes of the browser, then drawn; .height is the room it takes"""
 
-    def __init__(self, chart, canvas: Canvas, model: ChartModel, x: float, y: float, size: float):
+    def __init__(self, chart, canvas: Canvas, model: ChartModel, x: float, y: float, size: float, ann=None):
         self.chart, self.c, self.model, self.x, self.y, self.size = chart, canvas, model, x, y, size
         s = chart.settings
+        self.ann = ann if ann is not None else chart.annotations.of(None)
         self.columns = table_columns(chart, model)
         self.headers = header_cells(chart, self.columns)
         self.pad_x, self.pad_y, self.spacing = 0.1 * size, 0.25 * size, 0.9 * size
@@ -179,6 +188,9 @@ class TableDrawing:
         self.no_totals = s.value_kind == "ratios"
         self.texts = [[cell_text(chart, model, c.month(m), c.kind) for c in self.columns] for m in model.months]
         self.totals = [cell_text(chart, model, c.total, c.kind) for c in self.columns]
+        # A column with a numbered marker: room for it on the right in every row (the numbers keep their place)
+        self.right_pad = [1.45 * size if any(self.ann.cell_marker(c.header, row) for row in [*(m.index + 1 for m in model.months), "total"])
+                          else self.pad_x for c in self.columns]
         self.layout = self.lay_out()
 
     # ---- the sizes ----
@@ -196,6 +208,14 @@ class TableDrawing:
             return 0.5 * self.size + 0.5 * self.size
         return 0
 
+    def annotated(self, column: Column, value: object, row: int | str) -> bool:
+        """A number with a blue ellipse around it (an annotation of its cell)"""
+        return column.kind != "text" and isinstance(value, (int, float)) and self.ann.ellipse(f"table:{column.header}:{row}")
+
+    def ellipse_room(self, column: Column, value: object, forecast: bool, row: int | str) -> float:
+        """Next to a marker the ellipse takes room on the left (the visual: no negative margin there)"""
+        return 0.4 * self.size if self.annotated(column, value, row) and self.mark_width(column, value, forecast) else 0
+
     def mixed_forecast(self, column: Column, value: object, forecast: bool) -> bool:
         return self.chart.settings.table_forecast_mark and column.kind == "value" and forecast and value is not None \
             and column.parts is not None
@@ -208,10 +228,12 @@ class TableDrawing:
             for i, m in enumerate(self.model.months):
                 text = self.texts[i][k]
                 extra = size if k == 0 and m.index + 1 in self.selected else 0
-                needs.append(self.measure(text) + extra + (self.mark_width(column, column.month(m), column.forecast(m)) if text else 0))
+                needs.append(self.measure(text) + extra + (self.mark_width(column, column.month(m), column.forecast(m)) if text else 0) +
+                             self.ellipse_room(column, column.month(m), column.forecast(m), m.index + 1))
             if not self.no_totals:
                 total = self.totals[k]
-                needs.append(self.measure(total, "semibold") + (self.mark_width(column, column.total, column.total_forecast) if total else 0))
+                needs.append(self.measure(total, "semibold") + (self.mark_width(column, column.total, column.total_forecast) if total else 0) +
+                             self.ellipse_room(column, column.total, column.total_forecast, "total"))
             widths.append(max(needs + [0]))
         for text, first, span in self.headers:
             if span == 1:
@@ -226,10 +248,10 @@ class TableDrawing:
                         widths[k] += more / span
         layout = TableLayout()
         left = self.x + self.spacing
-        for w in widths:
+        for k, w in enumerate(widths):
             layout.x.append(left)
-            layout.w.append(w + 2 * self.pad_x)
-            left += w + 2 * self.pad_x + self.spacing
+            layout.w.append(w + self.pad_x + self.right_pad[k])
+            left += w + self.pad_x + self.right_pad[k] + self.spacing
         layout.height = self.name_row() + 2 * self.notation_row() + len(self.model.months) * self.month_row() + \
             (0 if self.no_totals else self.total_row())
         return layout
@@ -262,7 +284,7 @@ class TableDrawing:
         y += self.notation_row()
         for i, m in enumerate(self.model.months):
             self.draw_row(y, self.texts[i], [col.month(m) for col in self.columns], [col.forecast(m) for col in self.columns],
-                          [col.planned(m) for col in self.columns], selected=m.index + 1 in self.selected)
+                          [col.planned(m) for col in self.columns], selected=m.index + 1 in self.selected, row=m.index + 1)
             for k in range(len(self.columns)):
                 self.c.line(layout.x[k], y + self.month_row() - 0.5, layout.x[k] + layout.w[k], y + self.month_row() - 0.5, LINE, 1,
                             z=1, dash=(1, 1))
@@ -271,7 +293,7 @@ class TableDrawing:
             for k in range(len(self.columns)):
                 self.c.line(layout.x[k], y + BORDER / 2, layout.x[k] + layout.w[k], y + BORDER / 2, ZERO_LINE, BORDER, z=1)
             self.draw_row(y + BORDER, self.totals, [col.total for col in self.columns], [col.total_forecast for col in self.columns],
-                          [col.total_planned for col in self.columns], bold=True)
+                          [col.total_planned for col in self.columns], bold=True, row="total")
             y += self.total_row()
         self.draw_notation(y)
         return layout.height
@@ -286,20 +308,29 @@ class TableDrawing:
             if self.columns[first].kind == "text":
                 self.c.text(layout.x[first] + self.pad_x, self.baseline(top), text, self.size, TEXT, weight="semibold")
             else:
-                self.c.text(layout.x[last] + layout.w[last] - self.pad_x, self.baseline(top), text, self.size, TEXT, anchor="end",
+                self.c.text(layout.x[last] + layout.w[last] - self.right_pad[last], self.baseline(top), text, self.size, TEXT, anchor="end",
                             weight="semibold")
 
     def draw_row(self, top: float, texts: list[str], values: list, forecasts: list[bool], plans: list[bool], selected: bool = False,
-                 bold: bool = False) -> None:
+                 bold: bool = False, row: int | str = 0) -> None:
         layout, size = self.layout, self.size
         weight = "semibold" if bold else "normal"
         baseline = self.baseline(top)
         middle = top + self.pad_y + self.line_box / 2
         for k, column in enumerate(self.columns):
             text = texts[k]
+            marker = self.ann.cell_marker(column.header, row)
+            if marker:
+                # In the room on the right of its column: a blue dot with a white number (open: a blue circle, a blue number)
+                d = 1.35 * size
+                cx = layout.x[k] + layout.w[k] - 0.15 * size - d / 2
+                self.c.circle_xy(cx, middle, d / 2, d / 2, BACKGROUND if self.ann.open else SELECTED, SELECTED if self.ann.open else None,
+                                 1.5, z=9)
+                self.c.text(cx, middle, str(marker.n), 0.85 * size, SELECTED if self.ann.open else BACKGROUND, "middle", "central",
+                            weight="bold", z=9, check=False)
             if not text:
                 continue
-            left, right = layout.x[k] + self.pad_x, layout.x[k] + layout.w[k] - self.pad_x
+            left, right = layout.x[k] + self.pad_x, layout.x[k] + layout.w[k] - self.right_pad[k]
             if column.kind == "text":
                 width = self.c.text(left, baseline, text, size, TEXT, weight=weight)
                 if selected:
@@ -309,6 +340,10 @@ class TableDrawing:
                     self.c.path([[(cx, cy - half), (cx + half, cy), (cx, cy + half), (cx - half, cy)]], SELECTED, z=3)
                 continue
             self.c.text(right, baseline, text, size, TEXT, anchor="end", weight=weight)
+            if self.annotated(column, values[k], row):
+                # A blue ellipse around the number (0.4em room on both sides), as high as the line
+                w = self.c.measure(text, size, weight)
+                self.c.circle_xy(right - w / 2, middle, w / 2 + 0.4 * size + 0.75, self.line_box / 2 + 0.75, None, SELECTED, 1.5, z=8)
             self.draw_mark(column, values[k], forecasts[k], plans[k], left, middle)
 
     def draw_mark(self, column: Column, value: object, forecast: bool, planned: bool, left: float, middle: float) -> None:
@@ -350,7 +385,7 @@ class TableDrawing:
         for _, first, span in self.headers:
             last = first + span - 1
             column = self.columns[first]
-            left, right = layout.x[first] + self.pad_x, layout.x[last] + layout.w[last] - self.pad_x
+            left, right = layout.x[first] + self.pad_x, layout.x[last] + layout.w[last] - self.right_pad[last]
             if column.group in ("label", "variances"):
                 # A line of 1 px, in the middle of the row of bars (the cells are aligned in the middle)
                 self.c.rect(left, y + (BAR - 1) / 2, right - left, 1, fill=ZERO_LINE, z=1)
@@ -407,7 +442,7 @@ def draw_tables(chart, canvas: Canvas, x: float, y: float, width: float, size: f
         try:
             table = TableDrawing(chart, canvas, chart.model, x, y, size)
             bottom = y + table.draw()
-            canvas.tables.append(grid_of(chart, chart.model))
+            canvas.tables.append(grid_of(chart, chart.model, table.ann))
         finally:
             canvas.group = None
         return bottom + draw_note(chart, canvas, chart.model, x, bottom, size)
@@ -427,9 +462,9 @@ def draw_tables(chart, canvas: Canvas, x: float, y: float, width: float, size: f
             continue
         canvas.group = i
         try:
-            table = TableDrawing(chart, canvas, cell.model, x, y, size)
+            table = TableDrawing(chart, canvas, cell.model, x, y, size, chart.annotations.of(cell.label))
             y += table.draw()
-            canvas.tables.append(grid_of(chart, cell.model))
+            canvas.tables.append(grid_of(chart, cell.model, table.ann))
         finally:
             canvas.group = None
         y += draw_note(chart, canvas, cell.model, x, y, size)

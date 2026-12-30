@@ -115,6 +115,15 @@ class ColumnSettings:
     table_calculation: str = "auto"
     table_markers: bool = True
     table_forecast_mark: bool = False
+    # Storytelling (see _annotations for the names): blue ellipses around numbers ("value:3", "total", "story:main",
+    # "table:AC:3"; small multiples "Product A|value:3"), the percentage after storytelling variances ("main", "parts",
+    # "context"), the color of their bars ({"main": "attention"} blue, "muted" light grey), numbered markers ((1, 5) in May,
+    # (2, "chart", 0.93, 0.5), (1, "table:Month:3")) as blue dots ("filled") or blue circles ("open")
+    annotations_ellipses: list[str] = field(default_factory=list)
+    annotations_story_percent: list[str] = field(default_factory=list)
+    annotations_story_colors: dict[str, str] = field(default_factory=dict)
+    annotations_markers: list[tuple] = field(default_factory=list)
+    annotations_marker_style: str = "filled"
     # The picture in pixels (width, height): 800 x 450 up to 7680 x 4320 (8K)
     resolution: tuple[int, int] = (1920, 1080)
 
@@ -148,6 +157,7 @@ class ColumnSettings:
         self._choice("value_kind", ("values", "ratios"))
         self._choice("table_variance_headers", ("split", "combined"))
         self._choice("table_calculation", ("auto", "always", "never"))
+        self._choice("annotations_marker_style", ("filled", "open"))
         if self.ytd_size not in (100, 90):
             raise ValueError(f"ytd_size must be 100 or 90 (percent), not {self.ytd_size!r}")
         self.highlight_months = [int(m) for m in (self.highlight_months or [])]

@@ -201,7 +201,7 @@ class Multiples:
             return None
         hx, hy, w, h = host
         target = canvas or self.dry
-        common = dict(model=cell.model, month_width=w, main_size=self.main_size)
+        common = dict(model=cell.model, month_width=w, main_size=self.main_size, ann=self.chart.annotations.of(cell.label))
         if self.kind == "chart":
             drawing = ColumnDrawing(self.chart, target, hx, hy, w, h, size, percent_caps=self.percent_caps, **common)
         else:

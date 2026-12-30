@@ -191,3 +191,12 @@
 98-plan-year-spread-table
 103-multiples-table
 161-multiples-years-average-error-table
+63-annotations
+64-annotations-table
+69-markers
+70-markers-table
+85-markers-open
+86-markers-open-table
+189-ellipses-off-kept
+191-panel-story-percent
+192-split-waterfall-percent

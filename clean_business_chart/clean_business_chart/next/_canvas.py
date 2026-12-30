@@ -28,6 +28,7 @@ MAX_RESOLUTION = (7680, 4320)
 # some numbers where they touch another text by these boxes; with them, Python leaves out the same numbers.
 BROWSER_ASCENT = 1.075
 BROWSER_DESCENT = 0.299
+BACKGROUND_COLOR = "#FFFFFF"
 
 
 @functools.cache
@@ -201,6 +202,23 @@ class Canvas:
         self.ax.add_patch(PathPatch(Path(vertices, codes), facecolor=fill, edgecolor=stroke or "none", linewidth=self.line_points(line) if stroke else 0,
                                     joinstyle="miter", alpha=self.opacity, zorder=self._z(z)))
 
+    def ellipse_around(self, box: TextBox, color: str) -> None:
+        """A blue ellipse around a drawn text (annotation), as the visual draws it around the box of the text"""
+        h = box.bottom - box.top
+        self.circle_xy((box.x0 + box.x1) / 2, (box.top + box.bottom) / 2, (box.x1 - box.x0) / 2 + h * 0.45, h * 0.6, None, color, 1.5, z=8)
+
+    def circle_xy(self, cx: float, cy: float, rx: float, ry: float, fill: str | None, stroke: str | None, line: float = 1,
+                  z: float | None = None) -> None:
+        """An ellipse with radii rx and ry"""
+        self.ax.add_patch(Ellipse((cx, cy), 2 * rx, 2 * ry, facecolor=fill or "none", edgecolor=stroke or "none",
+                                  linewidth=self.line_points(line) if stroke else 0, alpha=self.opacity, zorder=self._z(z)))
+
+    def marker(self, x: float, y: float, n: int, size: float, color: str, open_: bool = False) -> None:
+        """A numbered marker: a blue dot with a white number, or open: a white dot in a blue circle with a blue number"""
+        radius = size * 0.75
+        self.circle_xy(x, y, radius, radius, BACKGROUND_COLOR if open_ else color, color if open_ else None, 1.5, z=9)
+        self.text(x, y, str(n), size * 0.95, color if open_ else BACKGROUND_COLOR, "middle", "central", weight="bold", z=9, check=False)
+
     # ---- texts ----
 
     def baseline_of(self, y: float, size: float, baseline: str, weight: str = "normal") -> float:
@@ -209,6 +227,10 @@ class Canvas:
             return y + 0.26 * size
         if baseline == "hanging":
             return y + 0.8 * self.ascent_descent(size, weight)[0]
+        if baseline == "central":
+            # The middle of the em box of the font
+            ascent, descent = self.ascent_descent(size, weight)
+            return y + (ascent - descent) / 2
         return y
 
     def text_box(self, x: float, y: float, text: str, size: float, anchor: str = "start", baseline: str = "alphabetic",
@@ -320,6 +342,9 @@ class DryCanvas(Canvas):
         return None
 
     def circle(self, *args, **kwargs) -> None:
+        return None
+
+    def circle_xy(self, *args, **kwargs) -> None:
         return None
 
     def text(self, x, y, text, size, color="black", anchor="start", baseline="alphabetic", weight="normal", style="normal", alpha=1,

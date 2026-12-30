@@ -227,7 +227,8 @@ def hline(d, x1: float, x2: float, y: float) -> None:
     d.line(x1, y, x2, y, LINE, 1.5, z=1)
 
 
-def context_waterfall(d, band, label: str, scenario: str, total: float, show_value_labels: bool, fmt_detail_delta, fmt_total_delta) -> None:
+def context_waterfall(d, band, label: str, scenario: str, total: float, show_value_labels: bool, fmt_detail_delta, fmt_total_delta,
+                      story_text: str | None = None) -> None:
     """The waterfall of the variances with the context (e.g. ΔPY), its total above the right total"""
     from ._draw_column import WATERFALL_HALO
     model, lay, size = d.model, d.lay, d.size
@@ -244,7 +245,7 @@ def context_waterfall(d, band, label: str, scenario: str, total: float, show_val
         if show_value_labels:
             up = end >= start
             d.text(x + cw / 2, y(end) - 4 if up else y(end) + 4, fmt_detail_delta(m.context_delta), "middle",
-                   "alphabetic" if up else "hanging", halo=WATERFALL_HALO)
+                   "alphabetic" if up else "hanging", halo=WATERFALL_HALO, key=f"context:{m.index + 1}")
         previous = (x + cw, end)
 
     # The total: a column from 0 to the total variance, hatched when forecast is part of the total
@@ -253,15 +254,17 @@ def context_waterfall(d, band, label: str, scenario: str, total: float, show_val
         hline(d, previous[0], total_x, y(previous[1]))
     d.delta_bar_at(total_x, lay.total_bar_width, zero, y(total), total, any(p.scenario == "FC" for p in model.totals.base_parts))
     d.text(lay.right_total, y(total) - 4 if total >= 0 else y(total) + 4, fmt_total_delta(total), "middle",
-           "alphabetic" if total >= 0 else "hanging")
+           "alphabetic" if total >= 0 else "hanging", key="context:total")
 
     # The storytelling delta once more, at the same place right of the total as in the main chart
     if d.chart.settings.panel_storydeltas:
         story_x = lay.delta_context
         hline(d, total_x + lay.total_bar_width, story_x + lay.delta_bar_width, zero)
         hline(d, total_x + lay.total_bar_width, story_x + lay.delta_bar_width, y(total))
-        d.delta_bar_at(story_x, lay.delta_bar_width, zero, y(total), total, False)
-        d.text(story_x + lay.delta_bar_width + 4, (zero + y(total)) / 2, fmt_total_delta(total), "start", "middle")
+        # It shares its ellipse, percentage and color with the storytelling variance of the main chart
+        d.delta_bar_at(story_x, lay.delta_bar_width, zero, y(total), total, False, d.ann.attention("context"))
+        d.text(story_x + lay.delta_bar_width + 4, (zero + y(total)) / 2, story_text or fmt_total_delta(total), "start", "middle",
+               key="story:context")
 
     scenario_axis(d, lay.month_start, lay.month_start + len(model.months) * lay.slot, zero, scenario)
     scenario_axis(d, total_x - 0.225 * lay.unit, total_x + lay.total_bar_width + 0.225 * lay.unit, zero, scenario)
@@ -290,7 +293,9 @@ def pin_chart(d, band, label: str, reference: str, percentages: list, total: flo
         d.rect(x - stem_width / 2, top, stem_width, max(1, abs(y1 - y2)), fill=color, z=2)
         d.reach(top)
 
-    def pin(x, value, scenario):
+    name = "delta%" if key == "main" else "context%"
+
+    def pin(x, value, scenario, label_key):
         good = (value >= 0) == d.chart.settings.positive_is_good
         color = GOOD if good else BAD
         if cap is not None and abs(value) > cap:
@@ -310,7 +315,8 @@ def pin_chart(d, band, label: str, reference: str, percentages: list, total: flo
             if (stem_end - zero) * inward < 0:
                 stem(x, zero, stem_end, color)
             if show_value_labels:
-                labels.append({"x": x, "y": end + inward * (size * 0.6 + 2), "text": fmt_percent(value), "baseline": "middle", "up": value >= 0})
+                labels.append({"x": x, "y": end + inward * (size * 0.6 + 2), "text": fmt_percent(value), "baseline": "middle", "up": value >= 0,
+                               "key": label_key})
             return
         stem(x, zero, y(value), color)
         style = scenario_style(scenario, d.plan_fill)
@@ -325,16 +331,16 @@ def pin_chart(d, band, label: str, reference: str, percentages: list, total: flo
         if show_value_labels:
             up = value >= 0
             labels.append({"x": x, "y": y(value) - marker / 2 - 3 if up else y(value) + marker / 2 + 3, "text": fmt_percent(value),
-                           "baseline": "alphabetic" if up else "hanging", "up": up})
+                           "baseline": "alphabetic" if up else "hanging", "up": up, "key": label_key})
 
     for i, m in enumerate(model.months):
         p = percentages[i]
         if p is not None and m.base_scenario:
-            pin(lay.month_start + (i + 0.5) * lay.slot + lay.column_shift, p, m.base_scenario)
+            pin(lay.month_start + (i + 0.5) * lay.slot + lay.column_shift, p, m.base_scenario, f"{name}:{m.index + 1}")
     if total is not None:
         # The total's square: its only scenario, or hatched when forecast is part of it
         parts = [p.scenario for p in model.totals.base_parts]
-        pin(lay.right_total, total, parts[0] if len(parts) == 1 else "FC" if "FC" in parts else parts[0] if parts else "AC")
+        pin(lay.right_total, total, parts[0] if len(parts) == 1 else "FC" if "FC" in parts else parts[0] if parts else "AC", f"{name}:total")
 
     def box_of(label):
         box = d.c.text_box(label["x"], label["y"], label["text"], size, "middle", label["baseline"])
@@ -342,7 +348,7 @@ def pin_chart(d, band, label: str, reference: str, percentages: list, total: flo
 
     separate_labels(labels, box_of, band[0], band[1])
     for label_ in labels:
-        d.text(label_["x"], label_["y"], label_["text"], "middle", label_["baseline"])
+        d.text(label_["x"], label_["y"], label_["text"], "middle", label_["baseline"], key=label_["key"])
 
     total_x = lay.right_total - lay.total_bar_width / 2
     scenario_axis(d, lay.month_start, lay.month_start + len(model.months) * lay.slot, zero, reference)
