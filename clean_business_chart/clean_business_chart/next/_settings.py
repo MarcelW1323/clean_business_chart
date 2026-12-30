@@ -1,9 +1,9 @@
 """
 The settings of the column chart: the parameters of ``cbc.next.ColumnChart``, with their defaults and checks.
 
-They follow the cards of the format pane of the Power BI column chart: one prefix per card (``title_``, ``numbers_``,
+They are grouped in cards: one prefix per card (``title_``, ``numbers_``,
 ``display_``, ``ytd_``, ``variance_``, ``multiples_``, ``table_``, ``annotations_``, ``footnote_``, ``months_``). The
-comparison has no prefix; the fields of Power BI (``last_closed_month``, ``data_date``, ``filter_text``) keep their name.
+comparison has no prefix, nor have the fields (``last_closed_month``, ``data_date``, ``filter_text``).
 """
 
 from __future__ import annotations

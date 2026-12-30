@@ -584,3 +584,10 @@ def test_columns_gives_clear_messages(columns, error, message):
     with pytest.raises(error, match=re.escape(message)):
         cbc.next.ColumnChart(own_names(), columns={"Jaar": "Year", "Maand": "Month", **columns} if isinstance(columns, dict) else columns,
                              title_unit="EUR")
+
+
+def test_the_documentation_names_every_parameter():
+    from clean_business_chart.next._settings import ColumnSettings
+    doc = cbc.next.ColumnChart.__doc__
+    missing = [name for name in ["data", "columns", *ColumnSettings.parameter_names()] if f"``{name}``" not in doc]
+    assert not missing

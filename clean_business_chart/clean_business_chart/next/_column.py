@@ -1,6 +1,6 @@
 """
-The column chart of the new generation: ``cbc.next.ColumnChart``. It follows the Power BI column chart of Clean
-Business Chart: the same comparisons, numbers, texts and small multiples.
+The column chart of the new generation: ``cbc.next.ColumnChart``. It has comparisons, variances, a waterfall,
+small multiples and a table view.
 
 It computes everything (``chart.model``, ``chart.cells``, ``chart.title``, ``chart.table``) and draws the chart:
 ``chart.save("chart.png")``, ``chart.show()``, or the picture itself in Jupyter. The views: the extended chart
@@ -100,13 +100,206 @@ def flat(name: str | None) -> str | None:
 
 class ColumnChart:
     """
-    A column chart with a waterfall, following the IBCS: the months, the totals left and right, the variances and
-    their waterfall, small multiples.
+    A column chart with a waterfall: the twelve months of a year, the totals on the left and the right, the variances
+    and their waterfall, variance charts, small multiples and a table. It is inspired by the IBCS (International
+    Business Communication Standards) and by ISO 24896.
 
-    ``data`` is a pandas DataFrame with a row per month (and per small multiple): ``Year`` and ``Month`` (or
-    ``Date``), the scenarios ``PY``, ``PL``, ``AC``, ``FC`` (and ``PL2``, ``AC2``, ``FC2`` for versions), the amounts
-    in their real unit (15000000, not 15: the chart chooses k, m or b itself). ``columns`` translates other column
-    names, e.g. ``{"Omzet": "AC"}``. The other parameters are those of ColumnSettings.
+    Example::
+
+        import clean_business_chart as cbc
+        chart = cbc.next.ColumnChart(df, columns={"Jaar": "Year", "Maand": "Month", "Omzet": "AC", "Budget": "PL"},
+                                     title_organization="ECME inc.", title_unit="EUR", scenario_names={"PL": "Budget"})
+        chart.save("chart.png")      # or chart.show(); in Jupyter the chart shows itself
+
+    Without data, ``cbc.next.ColumnChart()`` shows an example.
+
+    **Data**
+
+    ``data``
+        A pandas DataFrame with a row per month (several rows of one month are added up, e.g. per product). The amounts
+        in their real unit (15000000, not 15: the chart chooses k, m or b itself). Other columns are left alone.
+    ``columns``
+        Translates the column names of the data to the names of the chart, before anything else, e.g.
+        ``{"Omzet": "AC"}``. The names of the chart:
+
+        ============  ====================================================================
+        Year, Month   the period; or ``Date`` instead of both (Month 0 holds an annual PL)
+        PY            previous year (or previous month, see ``previous_period``)
+        PL, FC, AC    plan (budget), forecast and actual; ``PL2``, ``FC2``, ``AC2``: the previous version
+        Unit          the unit per row, e.g. EUR (else ``title_unit``)
+        Scaling       the value of the scaling band (else ``display_scaling_band``)
+        ============  ====================================================================
+
+        The original name of the main column is the measure in the title ("Omzet in mEUR"). The names shown in the
+        chart can be changed again with ``scenario_names``.
+
+    **Comparison**
+
+    ``comparison`` ("ACFC_PL")
+        The base vs the reference: "ACFC_PL", "ACFC_PY" (AC, completed with FC, vs PL or PY), "ACFC_FC2" (vs the
+        previous forecast), "ACFC_ACFC2" (vs the previous version: AC2 completed with FC2), "AC_FC", "FC_PL", "PL_PY",
+        "PL_PL2", "FC_FC2".
+    ``year`` (None: the last year of the data)
+        The year shown.
+    ``period`` ("year")
+        "year": the whole year, the open months completed (e.g. with FC); "closed": up to the last-closed month.
+    ``context`` ("auto")
+        The second comparison (the context): "auto" (PL when free, else PY, else FC), "PY" or "none".
+    ``previous_period`` ("year")
+        PY is the previous year ("year") or the previous month ("month", shown as PM).
+    ``spread_plan_year`` (True)
+        A plan given as one annual value (month 0) spread over the twelve months.
+    ``positive_is_good`` (True)
+        A positive variance is good (green); False for costs.
+    ``base_name``, ``reference_name`` (None: automatic)
+        Own names for both sides of a version comparison, e.g. "Close Aug" instead of "AC1&FC1".
+
+    **Title**
+
+    ``title_organization`` (None), ``title_measure`` (None: the name of the main column), ``title_unit`` (None)
+        The organization, the measure (bold) and the unit ("EUR" becomes "mEUR"); a Unit column goes first.
+    ``title_layout`` ("three")
+        The title on "three" lines, on "one" line or "none".
+
+    **Numbers**
+
+    ``numbers_decimals`` (0), ``numbers_percent_decimals`` (0)
+        The most decimals of amounts and of percentages: 0, 1 or 2 (fewer when the numbers are big).
+    ``numbers_text_fontsize`` (None: automatic)
+        The text size in points (6 to 72), as in a picture of 1280 pixels wide.
+
+    **Display**
+
+    ``display_language`` ("en")
+        The language of the texts: "en" or "nl".
+    ``display_value_kind`` ("values")
+        "values": amounts that add up; "ratios": e.g. percentages (no totals, no waterfall).
+    ``display_ac_fc`` ("overlap")
+        AC and FC in the running month: "overlap" or "stacked".
+    ``display_split_waterfall`` (False)
+        The waterfall in two parts at the last-closed month.
+    ``display_view`` (None: "chart", with small multiples "values")
+        "chart" (the extended chart), "values", "variance", "percent", "combined" (the variances above the values) or
+        "table".
+    ``display_light_plan_fill`` (True)
+        PL light grey instead of white.
+    ``display_left_totals`` ("grouped")
+        The totals on the left overlapping ("grouped") or side by side ("separate").
+    ``display_scenario_labels`` ("beside")
+        The scenario names next to the columns ("beside") or under the axis ("axis").
+    ``display_axis_names`` ("all"), ``display_detail_labels`` (True)
+        With the names under the axis: under the totals and the months ("all") or the totals only ("totals"); and the
+        names next to the first month pair and after the last month.
+    ``display_number_style`` ("white")
+        The numbers inside the columns: "white", on a light "box" or with a white "halo".
+    ``display_reference_numbers`` (False)
+        The values of the comparison columns behind, where they stick out.
+    ``display_guide_lines`` (False)
+        Grey lines between the quarters.
+    ``display_closed_line`` (True)
+        A black line after the last-closed month.
+    ``display_triangles`` ("auto")
+        Triangles of the context at the months: "auto" (with its variance chart), "always" or "never".
+    ``display_scaling_band`` (None)
+        A light blue band from 0 to this value (in the unit shown, e.g. 20 for 20 mEUR), to compare charts.
+
+    **AC/FC ytd columns**
+
+    ``ytd`` (False)
+        The columns AC ytd (realized) and FC ytg (still to go) behind the months.
+    ``ytd_numbers`` (False), ``ytd_color`` ("grey"), ``ytd_size`` (100)
+        Their totals; their names and numbers "grey" or "black", at 100 or 90 percent.
+    ``ytd_ac_name``, ``ytd_fc_name`` (None)
+        Own names instead of "AC ytd" and "FC ytg".
+
+    **Variance charts**
+
+    ``variance_context`` (False), ``variance_main_percent`` (False), ``variance_context_percent`` (False)
+        Above the main chart: the waterfall of the variances with the context (e.g. ΔPY), and the variances in
+        percent with the reference (ΔPL%) and with the context (ΔPY%).
+    ``variance_storydeltas`` (True)
+        The storytelling variance of the context once more next to its chart.
+    ``variance_mode`` ("waterfall")
+        The variances of the views "variance" and "combined": "monthly" or cumulated from 0 ("waterfall").
+
+    **Small multiples**
+
+    ``multiples`` (None)
+        The column with a chart per value, e.g. "Product".
+    ``multiples_sort`` ("data"), ``multiples_direction`` ("desc")
+        The order: "data", "name", "base" (the totals), "delta" or "delta_percent"; "desc" or "asc".
+    ``multiples_top_n`` (0: all)
+        Only the first N, the others together as "Other".
+    ``multiples_total_chart`` ("none")
+        One more chart with the "total" or the "average".
+    ``multiples_totals`` ("title")
+        The totals of each chart in its "title", "beside" it or "off".
+    ``multiples_arrangement`` ("grid"), ``multiples_rows`` (0: automatic)
+        The charts in rows with one zero line ("grid") or with their own height ("stacked"); the number of rows.
+    ``multiples_blank_name`` (None: "(blank)")
+        The name of an empty value.
+
+    **Table** (``display_view="table"``)
+
+    ``table_variance_headers`` ("split")
+        A header per variance column ("split") or one over Δ and Δ% ("combined").
+    ``table_calculation`` ("auto")
+        The calculation in the header, e.g. "ΔPY (PL1−PY)": "auto", "always" or "never".
+    ``table_markers`` (True), ``table_forecast_mark`` (False)
+        Green circles and red squares in front of the variances; a hatched mark in front of the forecast months.
+
+    **Annotations** (storytelling)
+
+    ``annotations_ellipses`` ([])
+        Blue ellipses around numbers: "value:3" (March), "delta:3", "total", "story:main", "table:AC:3"; with small
+        multiples "Product A|value:3".
+    ``annotations_story_percent`` ([]), ``annotations_story_colors`` ({})
+        The percentage after storytelling variances ("main", "parts", "context"), and their bar blue
+        ({"main": "attention"}) or light grey ("muted").
+    ``annotations_markers`` ([]), ``annotations_marker_style`` ("filled")
+        Numbered markers 1 to 9: (1, 5) in May, (2, "chart", 0.9, 0.5) anywhere in the chart, (1, "table:Month:3") in
+        a table cell; "filled" or "open".
+
+    **Footnote**
+
+    ``footnote`` (None)
+        The footnote; "&D&" becomes the date of ``data_date``.
+    ``footnote_size`` ("same"), ``footnote_reserve`` (False)
+        The size ("same" or "smaller"); keep its room when it is empty.
+
+    **Months**
+
+    ``months_layout`` ("months")
+        The "months", or put together in "quarters".
+    ``months_part_labels`` ("short")
+        The months of a split column: "short" (1..8), "numbers" (01..08) or "names" (Jan..Aug).
+    ``months_labels`` (3)
+        The month names with 3 letters (Jan) or 1 (J).
+
+    **Scenario names**
+
+    ``scenario_names`` ({})
+        The names shown per scenario, e.g. {"AC": "Actual", "PL": "Budget"}: AC, AC1, AC2, PY, PL, PL1, PL2, FC, FC1, FC2.
+
+    **Fields and pictures**
+
+    ``last_closed_month`` (None: the last month with AC)
+        The last-closed month, 1 to 12.
+    ``data_date`` (None)
+        The date for "&D&" in the footnote: a date, "2026-08-31" or 20260831.
+    ``filter_text`` (None)
+        The filter in the title; when too long shortened with "*" and shown whole in the footnote.
+    ``highlight_months`` ([])
+        Months shown in blue, e.g. [4, 5].
+    ``resolution`` ((1920, 1080))
+        The picture in pixels, from (800, 450) up to (7680, 4320).
+
+    A wrong type gives a TypeError, a wrong value a ValueError; both name the parameter.
+
+    **Results**
+
+    ``chart.save(filename)``, ``chart.show()``, ``chart.figure`` (matplotlib), ``chart.table`` (the numbers per month),
+    ``chart.model`` (everything computed), ``chart.title``, ``chart.cells`` (the small multiples).
     """
 
     def __init__(self, data: pd.DataFrame | None = None, columns: dict[str, str] | None = None, **settings):
