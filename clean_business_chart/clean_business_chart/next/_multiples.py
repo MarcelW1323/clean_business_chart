@@ -207,7 +207,7 @@ class Multiples:
         else:
             s = self.chart.settings
             beside = total_items(cell.model, self.kind, s.variance_mode == "waterfall", self.chart._formatter) \
-                if s.multiples_totals == "beside" and s.value_kind != "ratios" and self.kind in ("values", "combined") else None
+                if s.multiples_totals == "beside" and s.display_value_kind != "ratios" and self.kind in ("values", "combined") else None
             drawing = ValuesDrawing(self.chart, target, hx, hy, w, h, size, totals_beside=beside, kind=self.kind,
                                     percent_caps=self.percent_caps, **common)
         drawing.draw(**extra)

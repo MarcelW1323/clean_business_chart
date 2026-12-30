@@ -153,7 +153,7 @@ class ValuesDrawing(ColumnDrawing):
         show_reference = kind == "combined"
         show_variance = kind in ("variance", "combined")
         # Ratios: no waterfall (variances of ratios do not add up) and thin columns
-        ratio = settings.value_kind == "ratios"
+        ratio = settings.display_value_kind == "ratios"
         waterfall = show_variance and settings.variance_mode == "waterfall" and not ratio
         show_percent = kind == "percent"
 
@@ -437,7 +437,7 @@ class ValuesDrawing(ColumnDrawing):
             self.text(label["x"], label["y"], label["text"], "middle", label["baseline"], key=label["key"])
 
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
-        if settings.reference_numbers and vy and show_reference:
+        if settings.display_reference_numbers and vy and show_reference:
             for i, m in enumerate(months):
                 r = m.reference
                 if r is None or m.filled:

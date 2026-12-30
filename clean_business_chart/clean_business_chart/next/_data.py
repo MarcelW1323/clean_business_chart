@@ -136,16 +136,38 @@ def same_rounded(a: float, b: float) -> bool:
     return float(f"{a:.3g}") == float(f"{b:.3g}")
 
 
+# The names a column of the data can get with columns={...}
+COLUMN_TARGETS = ("Year", "Month", "Date", "Unit", "Scaling", "PY", "PL", "PL2", "AC", "AC2", "FC", "FC2")
+
+
+def check_columns(data: pd.DataFrame, columns: object) -> dict:
+    """The translation of the column names: each from a column of the data, to a name of the chart, never two the same"""
+    if columns is None:
+        return {}
+    if not isinstance(columns, dict):
+        raise TypeError(f'columns must be a dict, e.g. columns={{"Omzet": "AC"}}; not {columns!r} ({type(columns).__name__})')
+    for old, new in columns.items():
+        if old not in data.columns:
+            raise ValueError(f"columns: the data has no column {old!r}")
+        if new not in COLUMN_TARGETS:
+            raise ValueError(f"columns: {old!r} cannot become {new!r}; choose from {', '.join(COLUMN_TARGETS)}")
+    seen: dict[str, object] = {}
+    for old, new in columns.items():
+        if new in seen:
+            raise ValueError(f"columns: {seen[new]!r} and {old!r} both become {new!r}")
+        seen[new] = old
+        if new in data.columns and new != old and new not in columns:
+            raise ValueError(f"columns: {old!r} becomes {new!r}, but the data already has a column {new!r}")
+    return dict(columns)
+
+
 class Data:
     """The DataFrame of a chart, prepared once: the scenario columns found, the rows as plain values"""
 
     def __init__(self, data: pd.DataFrame, columns: dict[str, str] | None = None, multiples: str | None = None):
         if not isinstance(data, pd.DataFrame):
             raise TypeError(f"data must be a pandas DataFrame, not {type(data).__name__}")
-        renames = dict(columns or {})
-        unknown = [name for name in renames if name not in data.columns]
-        if unknown:
-            raise ValueError(f"columns: the data has no column {unknown[0]!r}")
+        renames = check_columns(data, columns)
         frame = data.rename(columns=renames)
         # The name of each scenario as the data calls it (for the title: "Werkelijke kosten" rather than "AC")
         original = {new: old for old, new in renames.items()}

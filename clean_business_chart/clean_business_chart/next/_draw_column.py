@@ -185,7 +185,7 @@ class ColumnDrawing:
         self.model = model or chart.model
         self.formatter = chart._formatter
         # PL1 vs PL2: the newest plan always light grey, so both plans can be told apart
-        light = self.model.comparison.key == "PL_PL2" or chart.settings.light_plan_fill
+        light = self.model.comparison.key == "PL_PL2" or chart.settings.display_light_plan_fill
         self.plan_fill = "#F8F8F8" if light else BACKGROUND
         self.highlighted = set(chart.settings.highlight_months)
         # Small multiples: one limit for the outliers of the percentages over all charts ({"main": .., "context": ..})
@@ -268,7 +268,7 @@ class ColumnDrawing:
         part and black on a light box on the others ("white"), black on a light box everywhere ("box"), black with a thin
         white edge everywhere ("halo")
         """
-        style = self.chart.settings.number_style
+        style = self.chart.settings.display_number_style
         white = dark and style == "white"
         for size in (self.size, self.size * 0.9):
             digits = size * 0.72
@@ -302,8 +302,8 @@ class ColumnDrawing:
             return
 
         settings = chart.settings
-        axis_mode = settings.scenario_labels == "axis"
-        separate = settings.left_totals == "separate"
+        axis_mode = settings.display_scenario_labels == "axis"
+        separate = settings.display_left_totals == "separate"
 
         def name(s):
             return names[s]
@@ -357,7 +357,7 @@ class ColumnDrawing:
             if show_totals else []
         month_tags = [name(m.base_scenario) for i, m in enumerate(model.months)
                       if m.base_scenario and m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None)] \
-            if settings.axis_names == "all" else []
+            if settings.display_axis_names == "all" else []
         name_rows = max([1] + [len(lines_of(v)) for v in left_under + month_tags + ([base_column_name] if show_totals else [])]) if axis_mode else 0
         self.name_rows = name_rows
 
@@ -374,7 +374,7 @@ class ColumnDrawing:
         # The scaling band: the Scaling column of the data, else the setting (in the unit shown); not with a scaling indicator
         data_band = chart._data.scaling
         band = data_band if data_band is not None and data_band > 0 else \
-            (settings.scaling_band * model.multiplier.denominator if settings.scaling_band and settings.scaling_band > 0 else None)
+            (settings.display_scaling_band * model.multiplier.denominator if settings.display_scaling_band and settings.display_scaling_band > 0 else None)
         if band is not None and not (scaling_indicator is not None and scaling_indicator > 0):
             values.append(band)
         else:
@@ -419,7 +419,7 @@ class ColumnDrawing:
         # Names with more words are wrapped over more lines, so the longest word counts (for the name after the last month)
         name_chars = max([3] + [max([0] + [len(w) for w in name(s).split()]) for s in model.available]
                          + [max([0] + [len(w) for w in v.split()]) for v in panel_labels])
-        axis_tags = axis_mode and settings.detail_labels
+        axis_tags = axis_mode and settings.display_detail_labels
         def fmt_percent_sign(v):
             return "" if v is None else f.percent(v, model.decimals.percent)
 
@@ -437,7 +437,7 @@ class ColumnDrawing:
         if context:
             delta_texts.append(story_text(context.delta, context.delta_percent, "context"))
         # The AC ytd and FC ytg columns: only next to the total columns, which share their scale
-        ytd = [m.ytd for m in model.months] if settings.ytd_columns and show_totals and any(m.ytd for m in model.months) else None
+        ytd = [m.ytd for m in model.months] if settings.ytd and show_totals and any(m.ytd for m in model.months) else None
         ytd_names = {"AC": (settings.ytd_ac_name or "").strip() or f"{name('AC')} ytd".replace("\n", ""),
                      "FC": (settings.ytd_fc_name or "").strip() or f"{name('FC')} ytg".replace("\n", "")}
         ytd_size = size * settings.ytd_size / 100
@@ -622,7 +622,7 @@ class ColumnDrawing:
 
         # ---- the triangles of the context (IBCS): the context scenario pointing at the month columns ----
         show_triangles = context is not None and context.monthly and show_totals and \
-            (settings.triangles == "always" or (settings.triangles == "auto" and context_absolute_shown))
+            (settings.display_triangles == "always" or (settings.display_triangles == "auto" and context_absolute_shown))
         if show_triangles:
             triangle = max(5, min(size * 0.9, cw * 0.45))
             style = scenario_style(context.scenario, self.plan_fill)
@@ -750,7 +750,7 @@ class ColumnDrawing:
                 x = month_center(i) + lay.column_shift
                 under_axis(x, labels[m.index])
                 # The scenario name under the first month of each part (Jan AC, Sep FC), left aligned with the month name
-                if axis_mode and settings.axis_names == "all" and m.base_scenario and \
+                if axis_mode and settings.display_axis_names == "all" and m.base_scenario and \
                         m.base_scenario != (model.months[i - 1].base_scenario if i > 0 else None):
                     under_axis(x - measure(labels[m.index]) / 2, name(m.base_scenario), 2, "start")
             if show_totals:
@@ -827,7 +827,7 @@ class ColumnDrawing:
                 ytd_text(name_x, self.y(column.ac + column.fc / 2), ytd_names["FC"], "start", "middle")
 
         # ---- the values of the comparison columns behind, where they stick out and touch no other text ----
-        if chart.settings.reference_numbers and show_value_labels:
+        if chart.settings.display_reference_numbers and show_value_labels:
             for i, m in enumerate(model.months):
                 r = m.reference
                 if r is None or m.filled:
@@ -858,9 +858,9 @@ class ColumnDrawing:
 
         # ---- the line after the last-closed month: from under the texts under the axis up to the highest number; the grey
         # guide lines between the quarters from just below the zero line up to the highest number (not where the black line is)
-        closed_shown = settings.closed_line and model.comparison.main == "AC" and 0 <= model.last_closed < len(model.months) - 1
+        closed_shown = settings.display_closed_line and model.comparison.main == "AC" and 0 <= model.last_closed < len(model.months) - 1
         content_top = max(0, min(self.content_top - self.oy, baseline_y) - 2)
-        if settings.guide_lines and len(model.months) == 12:
+        if settings.display_guide_lines and len(model.months) == 12:
             for k in range(3, len(model.months), 3):
                 if closed_shown and k == model.last_closed + 1:
                     continue

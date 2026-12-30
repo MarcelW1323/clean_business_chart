@@ -69,7 +69,7 @@ def table_columns(chart, model: ChartModel) -> list[Column]:
 
     def label(m: MonthPoint) -> str:
         from ._column import MONTHS
-        return f"Q{m.index + 1}" if len(model.months) == 4 else MONTHS[s.language][m.index]
+        return f"Q{m.index + 1}" if len(model.months) == 4 else MONTHS[s.display_language][m.index]
 
     def value_of(scenario):
         return lambda m: m.values[scenario]
@@ -183,9 +183,9 @@ class TableDrawing:
         self.headers = header_cells(chart, self.columns)
         self.pad_x, self.pad_y, self.spacing = 0.1 * size, 0.25 * size, 0.9 * size
         self.line_box = line_box(size)
-        self.light_plan = "#F8F8F8" if model.comparison.key == "PL_PL2" or s.light_plan_fill else BACKGROUND
+        self.light_plan = "#F8F8F8" if model.comparison.key == "PL_PL2" or s.display_light_plan_fill else BACKGROUND
         self.selected = set(s.highlight_months)
-        self.no_totals = s.value_kind == "ratios"
+        self.no_totals = s.display_value_kind == "ratios"
         self.texts = [[cell_text(chart, model, c.month(m), c.kind) for c in self.columns] for m in model.months]
         self.totals = [cell_text(chart, model, c.total, c.kind) for c in self.columns]
         # A column with a numbered marker: room for it on the right in every row (the numbers keep their place)

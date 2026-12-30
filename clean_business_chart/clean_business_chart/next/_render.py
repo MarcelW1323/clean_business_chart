@@ -145,7 +145,7 @@ def render(chart, canvas: Canvas, size: float | None = None) -> list[str]:
     """
     width = canvas.width - 2 * INSET
     height = canvas.height - 2 * INSET
-    size = size or font_size(width, height, chart.settings.font_size)
+    size = size or font_size(width, height, chart.settings.numbers_text_fontsize)
     left = INSET + NAV
     main_width = width - 2 * NAV
 

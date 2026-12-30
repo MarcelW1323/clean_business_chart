@@ -117,9 +117,9 @@ def plan_bands(settings, model, plot_height: float, size: float, main_rooms: tup
         return panel_rooms(*panel_range[key], size, "bars" if key == "context_absolute" else "pins")
 
     monthly_context = context is not None and context.monthly
-    wanted = [key for key, on in (("context_absolute", settings.context_absolute and monthly_context),
-                                  ("main_percent", settings.main_percent),
-                                  ("context_percent", settings.context_percent and monthly_context)) if on]
+    wanted = [key for key, on in (("context_absolute", settings.variance_context and monthly_context),
+                                  ("main_percent", settings.variance_main_percent),
+                                  ("context_percent", settings.variance_context_percent and monthly_context)) if on]
 
     def percent_keys():
         return [k for k in wanted if k != "context_absolute"]
@@ -257,7 +257,7 @@ def context_waterfall(d, band, label: str, scenario: str, total: float, show_val
            "alphabetic" if total >= 0 else "hanging", key="context:total")
 
     # The storytelling delta once more, at the same place right of the total as in the main chart
-    if d.chart.settings.panel_storydeltas:
+    if d.chart.settings.variance_storydeltas:
         story_x = lay.delta_context
         hline(d, total_x + lay.total_bar_width, story_x + lay.delta_bar_width, zero)
         hline(d, total_x + lay.total_bar_width, story_x + lay.delta_bar_width, y(total))

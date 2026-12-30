@@ -4,7 +4,7 @@ Business Chart: the same comparisons, numbers, texts and small multiples.
 
 It computes everything (``chart.model``, ``chart.cells``, ``chart.title``, ``chart.table``) and draws the chart:
 ``chart.save("chart.png")``, ``chart.show()``, or the picture itself in Jupyter. The views: the extended chart
-(``view="chart"``), the values (``view="values"``, the default of small multiples), the variances (``"variance"``), the
+(``display_view="chart"``), the values (``display_view="values"``, the default of small multiples), the variances (``"variance"``), the
 variances in percent (``"percent"``) and the variances above the values (``"combined"``).
 """
 
@@ -117,23 +117,23 @@ class ColumnChart:
         if self.example:
             data, columns = example_data(s.year), None
         self._data = Data(data, columns, s.multiples)
-        self._formatter = NumberFormatter(s.language)
+        self._formatter = NumberFormatter(s.display_language)
         if self.example:
             # The example has no field names: its measure is "Net sales" ("Netto-omzet")
             self._data.field_names = {scenario: self._text("Example_Measure") for scenario in self._data.field_names}
         whole = read_input(self._data, None if self.example else s.year, s.last_closed_month)
         self.model: ChartModel = build_model(whole, self._options())
         # The unit: from the Unit column of the data, else from the parameter; never empty
-        self.unit = self.model.data_unit or (s.unit or "").strip() or ("USD" if self.example else "")
+        self.unit = self.model.data_unit or (s.title_unit or "").strip() or ("USD" if self.example else "")
         if not self.unit:
             raise ValueError("unit is missing: give unit='EUR' (or a Unit column in the data)")
         self._labels: list[str] = []
         self._years = False
         if s.multiples:
             self._labels, self._years = self._data.multiple_labels()
-        self.view = s.view or ("values" if s.multiples else "chart")
+        self.view = s.display_view or ("values" if s.multiples else "chart")
         # Ratios have no totals nor waterfall: the extended chart is the chart of the values and the variances
-        if s.value_kind == "ratios" and self.view == "chart":
+        if s.display_value_kind == "ratios" and self.view == "chart":
             self.view = "combined"
         from ._annotations import Annotations
         self.annotations = Annotations(s)
@@ -150,7 +150,7 @@ class ColumnChart:
     # ---- texts ----
 
     def _text(self, key: str, *args: str) -> str:
-        value = TEXTS[self.settings.language].get(key, key)
+        value = TEXTS[self.settings.display_language].get(key, key)
         for i, arg in enumerate(args):
             value = value.replace(f"{{{i}}}", str(arg))
         return value
@@ -162,10 +162,10 @@ class ColumnChart:
     def _options(self, **changes) -> ModelOptions:
         s = self.settings
         options = ModelOptions(
-            comparison=s.comparison, period=s.period, context=s.context, previous_period=s.previous_period,
-            spread_plan_year=s.spread_plan_year, split_waterfall=s.split_waterfall, ac_fc=s.ac_fc,
-            max_decimals=s.max_decimals, max_percent_decimals=s.max_percent_decimals, names=s.names,
-            base_name=s.base_name, reference_name=s.reference_name, quarters=s.period_layout == "quarters", ratio=s.value_kind == "ratios")
+            comparison=s.model_comparison(), period=s.period, context=s.model_context(), previous_period=s.previous_period,
+            spread_plan_year=s.spread_plan_year, split_waterfall=s.display_split_waterfall, ac_fc=s.display_ac_fc,
+            max_decimals=s.numbers_decimals, max_percent_decimals=s.numbers_percent_decimals, names=s.scenario_names,
+            base_name=s.base_name, reference_name=s.reference_name, quarters=s.months_layout == "quarters", ratio=s.display_value_kind == "ratios")
         return replace(options, **changes)
 
     def base_text(self, model: ChartModel | None = None) -> str:
@@ -197,16 +197,16 @@ class ColumnChart:
 
     def month_labels(self, visual_width: float, size: float) -> list[str]:
         """The month names under the columns: three letters, or one when a month is too narrow (or when chosen)"""
-        if self.settings.period_layout == "quarters":
+        if self.settings.months_layout == "quarters":
             return ["Q1", "Q2", "Q3", "Q4"]
-        long = MONTHS[self.settings.language]
+        long = MONTHS[self.settings.display_language]
         fits = visual_width / 20 >= size * 2.2
-        return list(long) if self.settings.month_labels == "3" and fits else [name[0] for name in long]
+        return list(long) if self.settings.months_labels == 3 and fits else [name[0] for name in long]
 
     def period_label(self, model: ChartModel | None = None) -> str:
         """Under the totals: the year, or "Jan..Aug" when not all months take part"""
         model = model or self.model
-        long = MONTHS[self.settings.language]
+        long = MONTHS[self.settings.display_language]
         if not model.period.complete:
             if len(model.months) == 4:
                 return f"Q{model.period.first + 1}..Q{model.period.last + 1}"
@@ -222,12 +222,12 @@ class ColumnChart:
 
     def range_label(self, months: list[int]) -> str:
         """The months of a part of a split column: "1..8", "01..08" or "Jan..Aug"; runs joined with "+" (1..6+9..12)"""
-        style = self.settings.part_labels
+        style = self.settings.months_part_labels
 
         def name(index: int) -> str:
-            if self.settings.period_layout == "quarters":
+            if self.settings.months_layout == "quarters":
                 return f"Q{index + 1}"
-            return str(index + 1) if style == "short" else f"{index + 1:02d}" if style == "numbers" else MONTHS[self.settings.language][index]
+            return str(index + 1) if style == "short" else f"{index + 1:02d}" if style == "numbers" else MONTHS[self.settings.display_language][index]
         ordered = sorted(set(months))
         runs, start = [], 0
         for i in range(1, len(ordered) + 1):
@@ -252,7 +252,7 @@ class ColumnChart:
             return self._text("Title_SortedByTotals", self.base_text())
         if key == "delta":
             return self._text("Title_SortedByTotals", f"Δ{reference}")
-        if key == "deltaPercent":
+        if key == "delta_percent":
             return self._text("Title_SortedByTotals", f"Δ{reference}%")
         return ""
 
@@ -262,7 +262,7 @@ class ColumnChart:
     def title_lead(self) -> str:
         """The start of the first title line: the organization, with "Top N" when not all small multiples are shown"""
         top_n = self._top_n()
-        organization = (self.settings.organization or "").strip() or (self._text("Example_Organization") if self.example else "")
+        organization = (self.settings.title_organization or "").strip() or (self._text("Example_Organization") if self.example else "")
         return " – ".join(t for t in [organization, self._text("Title_TopN", str(top_n)) if top_n else ""] if t)
 
     def title_parts(self, filter_text: str | None = None) -> list[list[tuple[str, bool]]]:
@@ -277,7 +277,7 @@ class ColumnChart:
         first = ", ".join(t for t in [self.title_lead(), filter_text] if t)
         unit = self._unit_text()
         sorted_by = self._sorted_by_text()
-        measure = (s.measure or "").strip() or (self._text("Example_Measure") if self.example else self.model.measure_name)
+        measure = (s.title_measure or "").strip() or (self._text("Example_Measure") if self.example else self.model.measure_name)
         rest = (f" {self._text('Title_In')} {unit}" if unit else "") + (f" ({sorted_by})" if sorted_by else "")
         comparison = (self.base_text() if self.view == "values" else self.comparison_text()) if self.model.comparison_available else None
         period_line = " ".join(t for t in [self._title_period(), comparison] if t)
@@ -318,7 +318,7 @@ class ColumnChart:
         date = parse_date(self.settings.data_date)
         if date is None:
             return ""
-        month = MONTHS[self.settings.language][date.month - 1].lower()
+        month = MONTHS[self.settings.display_language][date.month - 1].lower()
         return f"{date.day:02d}-{month}-{date.year}"
 
     def _footnote_lines(self) -> list[str]:
@@ -342,7 +342,7 @@ class ColumnChart:
     def _multiple_name(self, label: str) -> str | None:
         if label != BLANK:
             return None
-        return (self.settings.blank_name or "").strip() or self._text("SmallMultiples_Blank")
+        return (self.settings.multiples_blank_name or "").strip() or self._text("SmallMultiples_Blank")
 
     def _cell_options(self) -> ModelOptions:
         shared = (self.model.multiplier, Decimals(**vars(self.model.decimals)))
@@ -360,7 +360,7 @@ class ColumnChart:
 
         def value_of(model: ChartModel, key: str) -> float:
             t = model.totals
-            return t.delta if key == "delta" else (t.delta_percent or 0) if key == "deltaPercent" else t.base
+            return t.delta if key == "delta" else (t.delta_percent or 0) if key == "delta_percent" else t.base
 
         key = s.multiples_sort
         sign = 1 if s.multiples_direction == "asc" else -1
@@ -384,7 +384,7 @@ class ColumnChart:
             cells.append(MultipleCell(self._text("SmallMultiples_Other", str(len(rest))), labels, False, False, False, 1, None, None,
                                       self._cell_model(labels, False)))
         # The variance charts always get the average (IBCS: in the bottom right corner)
-        total_cell = "average" if s.multiples_total == "none" and self.view in ("variance", "percent", "combined") else s.multiples_total
+        total_cell = "average" if s.multiples_total_chart == "none" and self.view in ("variance", "percent", "combined") else s.multiples_total_chart
         if total_cell != "none" and len(self._labels) > 1:
             average = total_cell == "average"
             cells.append(MultipleCell(self._text("SmallMultiples_Average" if average else "SmallMultiples_Total", str(len(self._labels))),
@@ -400,7 +400,7 @@ class ColumnChart:
         """
         model = cell.model
         # Ratios do not add up: no totals
-        if self.settings.multiples_totals != "title" or self.settings.value_kind == "ratios" or self.view not in ("values", "combined") \
+        if self.settings.multiples_totals != "title" or self.settings.display_value_kind == "ratios" or self.view not in ("values", "combined") \
                 or cell.message or model is None or model.error:
             return [("text", cell.shown_name)]
         from ._draw_values import total_items
@@ -434,7 +434,7 @@ class ColumnChart:
             if len(bases) > 1 or len(references) > 1:
                 names = "/".join(bases if len(bases) > 1 else references)
                 key = "Error_MultipleTotalScenarios" if aggregate.total else "Error_MultipleAverageScenarios"
-                aggregate.message = self._text(key, MONTHS[self.settings.language][k], names)
+                aggregate.message = self._text(key, MONTHS[self.settings.display_language][k], names)
                 return
 
     # ---- output ----
@@ -442,7 +442,7 @@ class ColumnChart:
     @property
     def table(self) -> pd.DataFrame:
         """The computed numbers per month (in the real unit), as a DataFrame"""
-        names = MONTHS[self.settings.language]
+        names = MONTHS[self.settings.display_language]
         rows = [{
             "month": names[m.index], "base": m.base, "base_scenario": m.base_scenario, "reference": m.reference,
             "reference_scenario": m.reference_scenario, "delta": m.delta, "delta_percent": m.delta_percent,
@@ -466,7 +466,7 @@ class ColumnChart:
         from ._canvas import Canvas
         from ._render import INSET, font_size, render
         if self.view == "table" and not self.message:
-            size = font_size(canvas.width - 2 * INSET, canvas.height - 2 * INSET, self.settings.font_size)
+            size = font_size(canvas.width - 2 * INSET, canvas.height - 2 * INSET, self.settings.numbers_text_fontsize)
             dry = canvas.dry()
             render(self, dry, size)
             if dry.overflow > 0:
