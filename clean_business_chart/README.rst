@@ -10,7 +10,7 @@ Clean Business Chart
 
 
 
-Clean Business Chart is a Python package for IBCS-like charts based on matplotlib. Currently a column chart with waterfall and a barchart with waterfall are supported
+Clean Business Chart is a Python package for IBCS-inspired business charts based on matplotlib: a column chart with waterfall, a bar chart with waterfall and, new and experimental in version 0.3.0, the next column chart
 
 
 * Free software: MIT license
@@ -61,6 +61,16 @@ Features
   * added support for parameter highlight to highlight detail bars in version 0.2.18
   
   * fixed a small bug with forecast information in special cases when no usable visual was produced. Solved in version 0.2.19
+
+* ColumnChart of the new generation, experimental in version 0.3.0
+
+  * ``import clean_business_chart as cbc``, then ``cbc.next.ColumnChart(df, ...)``; the classic charts stay ``cbc.ColumnWithWaterfall`` and ``cbc.BarWithWaterfall`` (also ``cbc.classic.*``)
+
+  * comparisons with budget, last year, forecast and previous versions, variance charts, small multiples, a table view, English and Dutch
+
+  * ``help(cbc.next.ColumnChart)`` explains every parameter; the notebook Welcome_to_the_next_ColumnChart_from_Clean_Business_Chart.ipynb on GitHub tells the story of ECME Cycles inc.
+
+  * names and settings can still change until version 1.0
 
 * General
 

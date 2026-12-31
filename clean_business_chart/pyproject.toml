@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clean_business_chart"
-version = "0.3.0.dev0"
-description = "Clean Business Chart is a Python package for IBCS-like charts based on matplotlib. Currently a column chart with waterfall and a barchart with waterfall are supported."
+version = "0.3.0"
+description = "Clean Business Chart is a Python package for IBCS-inspired business charts based on matplotlib: a column chart with waterfall, a bar chart with waterfall and, new and experimental, cbc.next.ColumnChart with variance charts, small multiples and a table view."
 readme = "README.rst"
 license = "MIT"
 license-files = ["LICENSE"]
