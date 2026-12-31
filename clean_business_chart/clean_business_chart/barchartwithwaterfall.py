@@ -1762,8 +1762,9 @@ class BarWithWaterfall(GeneralChart):
         if '_Category' not in available_headers:
             raise ValueError("Available headers does not contain the category of interest: "+str(available_headers))
 
-        # Aggregate data
-        export_dataframe = dataframe.groupby(available_headers, sort=False).sum().reset_index().copy()
+        # Aggregate data: only the numeric columns are summed (pandas 2 and newer would otherwise join text columns,
+        # e.g. 'Passenger' + 'Freight'; pandas 1 left them out by itself)
+        export_dataframe = dataframe.groupby(available_headers, sort=False).sum(numeric_only=True).reset_index().copy()
 
         return export_dataframe 
 

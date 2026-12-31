@@ -9,3 +9,6 @@ recursive-exclude * __pycache__
 recursive-exclude * *.py[co]
 
 recursive-include docs *.rst conf.py Makefile make.bat *.jpg *.png *.gif
+
+# The test cases from the Power BI visuals stay in the repository (several megabytes)
+prune tests/golden

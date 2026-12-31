@@ -1,4 +1,4 @@
-.PHONY: clean clean-build clean-pyc clean-test coverage dist docs help install lint lint/flake8
+.PHONY: clean clean-build clean-pyc clean-test coverage dist docs help install lint lint/ruff
 .DEFAULT_GOAL := help
 
 define BROWSER_PYSCRIPT
@@ -47,16 +47,16 @@ clean-test: ## remove test and coverage artifacts
 	rm -fr htmlcov/
 	rm -fr .pytest_cache
 
-lint/flake8: ## check style with flake8
-	flake8 clean_business_chart tests
+lint/ruff: ## check the style of the new code with ruff
+	ruff check
 
-lint: lint/flake8 ## check style
+lint: lint/ruff ## check style
 
 test: ## run tests quickly with the default Python
 	pytest
 
-test-all: ## run tests on every Python version with tox
-	tox
+test-all: ## the tests on every Python version run on GitHub (.github/workflows/tests.yml)
+	@echo "See the Actions tab on GitHub"
 
 coverage: ## check code coverage quickly with the default Python
 	coverage run --source clean_business_chart -m pytest
@@ -79,9 +79,8 @@ release: dist ## package and upload a release
 	twine upload dist/*
 
 dist: clean ## builds source and wheel package
-	python setup.py sdist
-	python setup.py bdist_wheel
+	python -m build
 	ls -l dist
 
 install: clean ## install the package to the active Python's site-packages
-	python setup.py install
+	pip install .

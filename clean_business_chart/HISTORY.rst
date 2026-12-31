@@ -2,6 +2,23 @@
 History
 =======
 
+0.3.0 (2026-12-31)
+------------------
+
+* New (experimental): ``cbc.next.ColumnChart``, a column chart of the new generation, drawn natively with matplotlib
+
+  * nine comparisons (AC&FC with PL, PY, FC2 or the previous version; AC with FC; FC with PL; PL with PY; PL with PL2; FC with FC2)
+  * variances and their waterfall, variance charts in absolute numbers and in percent, year-to-date
+  * small multiples (combined, sorted, top N, a total chart), a table view, storytelling annotations
+  * texts in English and Dutch, own names for the scenarios, ``columns`` to translate the columns of the data
+  * every parameter checked: a clear TypeError or ValueError with the name of the parameter
+* New: the notebook Welcome_to_the_next_ColumnChart_from_Clean_Business_Chart.ipynb with the example data of ECME Cycles inc.
+* Fixed: the bar chart with waterfall summed text columns too with pandas 2 and newer (only the numbers are summed now)
+* Fixed: dates in different notations in one Date column (e.g. 20220101 and 2022-02-21) could not be read with pandas 2 and newer
+* New: ``cbc.classic`` as a second name for the charts so far; ``cbc.next`` for the new generation (experimental)
+* The package is built with pyproject.toml (Python 3.10 and newer); the tests run on GitHub for every push
+
+
 0.2.20 (2025-09-05)
 -------------------
 

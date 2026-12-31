@@ -32,3 +32,8 @@ How to read the chart: https://github.com/MarcelW1323/clean_business_chart/wiki/
 <img src="test_charts/barchart_001.png" alt="barchart example" width="500"/>
 Try it yourself: https://colab.research.google.com/drive/1WuqWXcW0WWa5DK4_anNRgvYhxUewqdwQ?usp=sharing<br>
 How to read the chart: https://github.com/MarcelW1323/clean_business_chart/wiki/Bar-Chart-with-Waterfall-(Structure)-%E2%80%90-How-to-read
+
+#### Next column chart (new and experimental in version 0.3.0)
+<img src="test_charts/next_columnchart_001.png" alt="next columnchart example" width="750"/>
+`cbc.next.ColumnChart`: comparisons with budget, last year, forecast and previous versions, variance charts, small multiples and a table view.<br>
+Try it yourself: [Welcome_to_the_next_ColumnChart_from_Clean_Business_Chart.ipynb](Welcome_to_the_next_ColumnChart_from_Clean_Business_Chart.ipynb), with the example data of ECME Cycles inc. in [example_data](example_data)<br>

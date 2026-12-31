@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[co]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# The gallery is made locally (it shows the private Power BI previews too); the approved pictures are kept
+/clean_business_chart/gallery/

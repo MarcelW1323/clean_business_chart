@@ -1,0 +1,771 @@
+{
+ "visual": "Column Chart With Waterfall",
+ "version": "1.0.261228.1",
+ "exported": "2026-12-28",
+ "cases": [
+  {
+   "name": "01-example-en",
+   "title": "No data: example (English)"
+  },
+  {
+   "name": "02-example-nl",
+   "title": "No data: example (Dutch)"
+  },
+  {
+   "name": "03-acfc-pl",
+   "title": "AC&FC vs PL, context PY"
+  },
+  {
+   "name": "04-acfc-pl-table",
+   "title": "AC&FC vs PL, table"
+  },
+  {
+   "name": "05-acpl-pl-year",
+   "title": "Only AC and PL (+PY): whole year, completed with PL (AC&PL)"
+  },
+  {
+   "name": "06-ac-pl-closed",
+   "title": "Only AC and PL (+PY): up to the last-closed month"
+  },
+  {
+   "name": "07-acfc-py-context-pl",
+   "title": "AC&FC vs PY, context PL (PY left, PL in front)"
+  },
+  {
+   "name": "08-ac-fc-context-pl",
+   "title": "AC vs FC, context PL"
+  },
+  {
+   "name": "09-ac-fc-error",
+   "title": "AC vs FC without months where both are not 0: error"
+  },
+  {
+   "name": "10-fc-pl",
+   "title": "FC vs PL (FC - PL), context PY"
+  },
+  {
+   "name": "11-pl-py",
+   "title": "PL vs PY with FC as context (FC - PL)"
+  },
+  {
+   "name": "12-pl-versions-light",
+   "title": "PL1 vs PL2, light grey fill for PL1 only"
+  },
+  {
+   "name": "13-fc-versions-context-pl",
+   "title": "FC1 vs FC2, context PL"
+  },
+  {
+   "name": "14-fc-versions-py-lower",
+   "title": "FC1 vs FC2, context PY lower than FC2: value left of the FC2 column"
+  },
+  {
+   "name": "15-last-closed-field",
+   "title": "Last-closed month field = 9 (September AC counts as 0); August +0, total +3"
+  },
+  {
+   "name": "16-unit-and-field-name",
+   "title": "Unit field CHF, AC from column \"Werkelijke kosten\""
+  },
+  {
+   "name": "17-months-text-missing",
+   "title": "Months as \"01\"..\"12\", May and June missing, mixed order"
+  },
+  {
+   "name": "18-months-invalid",
+   "title": "Month values 0 and 13 (ignored, with warning)"
+  },
+  {
+   "name": "19-business-names",
+   "title": "Scenario names from the format pane"
+  },
+  {
+   "name": "20-narrow",
+   "title": "Narrow visual"
+  },
+  {
+   "name": "21-high-contrast",
+   "title": "High contrast"
+  },
+  {
+   "name": "22-costs-negative-is-good",
+   "title": "Costs: negative variance is good"
+  },
+  {
+   "name": "23-selection-actual",
+   "title": "April (actual) selected"
+  },
+  {
+   "name": "24-selection-forecast",
+   "title": "September (forecast) selected"
+  },
+  {
+   "name": "25-ibcs-05x-style",
+   "title": "IBCS 05X style: separate left totals, labels under the axis, line after Aug, variance % chart"
+  },
+  {
+   "name": "26-all-panels",
+   "title": "All variance charts: context (PY) absolute, % comparison, % context"
+  },
+  {
+   "name": "27-context-absolute",
+   "title": "Variance chart with waterfall for the context (PY)"
+  },
+  {
+   "name": "28-pl-py-percent",
+   "title": "PL vs PY with variance % (outlined PL markers, PY axis grey)"
+  },
+  {
+   "name": "29-fixed-14pt",
+   "title": "Fixed text size 14 pt"
+  },
+  {
+   "name": "30-example-small",
+   "title": "Example in a small visual (automatic text size)"
+  },
+  {
+   "name": "32-triangles-auto-with-panel",
+   "title": "Triangles automatic: PY as triangles, because the PY variance chart is shown"
+  },
+  {
+   "name": "33-triangles-auto-without-panel",
+   "title": "Triangles automatic without the PY variance chart: no triangles (PY delta next to the main chart)"
+  },
+  {
+   "name": "34-triangles-always",
+   "title": "Triangles always: PY triangles and the PY delta next to the main chart"
+  },
+  {
+   "name": "35-triangles-never-with-panel",
+   "title": "Triangles never, with the PY variance chart"
+  },
+  {
+   "name": "36-triangles-pl-outlined",
+   "title": "AC&FC vs PY with PL as context: outlined PL triangles"
+  },
+  {
+   "name": "37-triangles-05x-labels",
+   "title": "05X style with PY triangles and names under the axis"
+  },
+  {
+   "name": "38-wrapped-names",
+   "title": "Names with more words wrapped over more lines"
+  },
+  {
+   "name": "39-wrapped-names-beside",
+   "title": "Names with more words next to the columns"
+  },
+  {
+   "name": "40-table-pl-versions",
+   "title": "Table, PL1 vs PL2 with PY"
+  },
+  {
+   "name": "41-table-select-nl",
+   "title": "Table in Dutch, April selected, costs (negative is good)"
+  },
+  {
+   "name": "42-versions-bridge",
+   "title": "AC1&FC1 vs AC2&FC2 (versions) with PL as context"
+  },
+  {
+   "name": "43-versions-bridge-separate",
+   "title": "Versions, PL context side by side, labels under the axis"
+  },
+  {
+   "name": "44-versions-bridge-table",
+   "title": "Versions, table"
+  },
+  {
+   "name": "45-versions-missing",
+   "title": "Versions without AC2: message"
+  },
+  {
+   "name": "46-previous-month",
+   "title": "Previous period = month: PM instead of PY"
+  },
+  {
+   "name": "47-plan-year-context",
+   "title": "PL as annual value (month 0) as context, AC&FC vs PY (not spread)"
+  },
+  {
+   "name": "48-plan-year-reference",
+   "title": "PL as annual value (month 0) with AC&FC vs PL: PL total and the storytelling delta (not spread)"
+  },
+  {
+   "name": "49-plan-year-closed",
+   "title": "PL as annual value, up to the last-closed month: no PL context, message (not spread)"
+  },
+  {
+   "name": "50-plan-year-conflict",
+   "title": "PL in month 0 (154) and per month (sum 154): the same, so no note"
+  },
+  {
+   "name": "84-plan-year-differs",
+   "title": "PL in month 0 (160) and per month (sum 154): a note with both values"
+  },
+  {
+   "name": "51-table-combined-headers",
+   "title": "Table: one header over Δ and Δ%, calculation always"
+  },
+  {
+   "name": "52-table-no-markers-fc-mark",
+   "title": "Table: without markers, with the forecast mark in AC&FC"
+  },
+  {
+   "name": "53-table-pl-versions-calc",
+   "title": "Table: PL1 vs PL2, automatic calculation ΔPY (PL1−PY)"
+  },
+  {
+   "name": "54-percent-outlier",
+   "title": "Variance % with an outlier (May): shortened stem, triangle"
+  },
+  {
+   "name": "55-footnote-date",
+   "title": "Footnote with the data date, smaller, and a warning under it"
+  },
+  {
+   "name": "56-versions-own-names",
+   "title": "Versions with own names for AC1+FC1 and AC2+FC2"
+  },
+  {
+   "name": "57-ac-fc-vs-pm",
+   "title": "AC&FC vs PM: PM only in the AC months, delta AC - PM"
+  },
+  {
+   "name": "58-high-contrast-table",
+   "title": "High contrast (dark): table"
+  },
+  {
+   "name": "59-split-reference-numbers",
+   "title": "AC&PL vs PL with the split PL column as 01..08 / 09..12"
+  },
+  {
+   "name": "60-versions-names-beside",
+   "title": "Versions with own names, names beside the columns (title uses them)"
+  },
+  {
+   "name": "61-axis-long-names",
+   "title": "Names under the axis, separate left totals with long names: more room between the columns"
+  },
+  {
+   "name": "62-axis-totals-only",
+   "title": "Names under the axis for the totals only, no names next to the month columns"
+  },
+  {
+   "name": "63-annotations",
+   "title": "Annotations: ellipses; storytelling deltas with a percentage, blue and grey"
+  },
+  {
+   "name": "64-annotations-table",
+   "title": "Annotations in the table"
+  },
+  {
+   "name": "65-date-yyyymmdd",
+   "title": "Data date as the number 20261010 in the footnote"
+  },
+  {
+   "name": "66-thousands",
+   "title": "Thousands with a narrow space (ISO 80000-1): totals above 1000 (table)"
+  },
+  {
+   "name": "67-guide-lines",
+   "title": "AC&FC&PL vs PL, actuals up to June: PL split 1..6 / 7..12, two waterfalls; guide lines, the line after June"
+  },
+  {
+   "name": "68-white-numbers-off",
+   "title": "Numbers in the dark AC column black on a light box (switch off)"
+  },
+  {
+   "name": "69-markers",
+   "title": "Numbered markers: in May (moves along with the month) and in the chart"
+  },
+  {
+   "name": "70-markers-table",
+   "title": "Numbered markers in the table"
+  },
+  {
+   "name": "85-markers-open",
+   "title": "Numbered markers open: blue circle with a blue number"
+  },
+  {
+   "name": "86-markers-open-table",
+   "title": "Numbered markers open in the table"
+  },
+  {
+   "name": "87-filter-text-long",
+   "title": "A long filter: the first elements with \"*\", the complete filter in the footnote under the date line"
+  },
+  {
+   "name": "88-filter-text-long-narrow",
+   "title": "A long filter in a narrow visual, title on one line"
+  },
+  {
+   "name": "71-filter-text-one-line",
+   "title": "Filter text in the first title line, title on one line"
+  },
+  {
+   "name": "72-filter-text-help",
+   "title": "Edit mode: the ? opens the explanation of the Filter text field (Dutch)"
+  },
+  {
+   "name": "73-multiples",
+   "title": "Small multiples per product, one scale (Product C takes two places, above each other)"
+  },
+  {
+   "name": "74-multiples-total",
+   "title": "Small multiples sorted on value, with the total (own scale, scaling indicator)"
+  },
+  {
+   "name": "75-multiples-average",
+   "title": "Small multiples: Top 3, the rest in Other, the average"
+  },
+  {
+   "name": "76-simple-values",
+   "title": "Simpler chart: only AC&FC, without comparison"
+  },
+  {
+   "name": "77-simple-variance",
+   "title": "Simpler chart: monthly variances"
+  },
+  {
+   "name": "78-simple-percent",
+   "title": "Simpler chart: monthly variances in % (pins)"
+  },
+  {
+   "name": "79-simple-combined",
+   "title": "Simpler chart: the variances above the values with PL (one scale)"
+  },
+  {
+   "name": "82-simple-variance-cumulative",
+   "title": "Simpler chart: variances cumulated (waterfall from 0, storytelling variance right)"
+  },
+  {
+   "name": "83-simple-combined-cumulative",
+   "title": "Simpler chart: cumulated variances above the values with PL"
+  },
+  {
+   "name": "80-multiples-values",
+   "title": "Small multiples start with the values chart"
+  },
+  {
+   "name": "81-multiples-variance",
+   "title": "Small multiples, variances: always with the average"
+  },
+  {
+   "name": "89-multiples-combined",
+   "title": "Small multiples with PL: the variances above the values (vs PL in the title)"
+  },
+  {
+   "name": "90-multiples-combined-total",
+   "title": "Small multiples with PL and the total (one scale)"
+  },
+  {
+   "name": "92-versions-bridge-same-start",
+   "title": "Versions side by side (as 43), AC1 and AC2 equal in the first 7 months"
+  },
+  {
+   "name": "93-multiples-title-one-line",
+   "title": "Small multiples with the title on one line (Top 3, sorted)"
+  },
+  {
+   "name": "94-multiples-scaling-indicator",
+   "title": "Small multiples of the same size with the total: own scale with a scaling indicator"
+  },
+  {
+   "name": "95-multiples-sorted-delta-nl",
+   "title": "Small multiples sorted on the variance (Dutch title)"
+  },
+  {
+   "name": "96-multiples-scaling-indicator-largest",
+   "title": "Scaling indicator without a chart beside it on the same axis: at the largest value of the other charts"
+  },
+  {
+   "name": "97-plan-year-spread",
+   "title": "PL only as annual value (154): spread over 12 months, note in the footnote"
+  },
+  {
+   "name": "98-plan-year-spread-table",
+   "title": "PL annual value spread over 12 months, table"
+  },
+  {
+   "name": "100-multiples-percent",
+   "title": "Small multiples, variances in % (pins), with the average"
+  },
+  {
+   "name": "101-multiples-variance-cumulative",
+   "title": "Small multiples, variances cumulated as a waterfall"
+  },
+  {
+   "name": "102-multiples-combined-cumulative",
+   "title": "Small multiples with PL, the variances as a waterfall"
+  },
+  {
+   "name": "103-multiples-table",
+   "title": "Small multiples in the table view: one table per product"
+  },
+  {
+   "name": "104-multiples-chart",
+   "title": "Small multiples of the extended chart: stacked on one scale, one frame"
+  },
+  {
+   "name": "105-multiples-chart-total",
+   "title": "Extended chart as small multiples with the total: own scale, scaling indicator"
+  },
+  {
+   "name": "106-multiples-chart-average",
+   "title": "Extended chart as small multiples: Top 3, Other and the average"
+  },
+  {
+   "name": "107-multiples-versions",
+   "title": "AC1&FC1 vs AC2&FC2 as small multiples (extended chart)"
+  },
+  {
+   "name": "108-multiples-versions-combined",
+   "title": "AC1&FC1 vs AC2&FC2 as small multiples: values and variances"
+  },
+  {
+   "name": "109-year-chosen",
+   "title": "Year field with 2024 and 2025, year 2024 chosen in the format pane: filtered on 2024"
+  },
+  {
+   "name": "110-year-not-found",
+   "title": "Year 2023 chosen, the Year field has 2024 and 2025: a message instead of the chart"
+  },
+  {
+   "name": "111-year-unchecked",
+   "title": "No Year field, year 2024 chosen: the year as a name, a note that it is not checked"
+  },
+  {
+   "name": "112-multiples-years",
+   "title": "The years in the Small multiples field: one chart per year, in the order of the years"
+  },
+  {
+   "name": "113-multiples-ranked",
+   "title": "Small multiples sorted on value: the place in the sorting before the name"
+  },
+  {
+   "name": "114-multiples-switched-off",
+   "title": "Small multiples field filled, switch off: one chart over all products"
+  },
+  {
+   "name": "115-multiples-need-field",
+   "title": "Switch on, no Small multiples field: one chart and a note"
+  },
+  {
+   "name": "116-start-view-combined",
+   "title": "Start view: values and variances"
+  },
+  {
+   "name": "117-multiples-blank-sorted",
+   "title": "Sorted on ΔPL ascending, a small blank product with data up to October: the period of the whole (2025) everywhere, blank (leeg) last"
+  },
+  {
+   "name": "118-multiples-blank-name",
+   "title": "The chosen name for blank values"
+  },
+  {
+   "name": "119-multiples-versions-years",
+   "title": "AC1&FC1 vs AC2&FC2 with the years as small multiples, 2026 with actuals, 2027 only forecasts: every total column named"
+  },
+  {
+   "name": "120-multiples-versions-years-axis",
+   "title": "As 119 without PL, names under the axis: a column of one part has its name under the axis, a stacked column beside its parts"
+  },
+  {
+   "name": "121-multiples-versions-own-names",
+   "title": "As 120 with own names for AC1&FC1 and AC2&FC2: the own name under the year, the parts beside the columns"
+  },
+  {
+   "name": "122-multiples-grid",
+   "title": "Raster: 5 products in 2 rows of 3 (automatic), the total as the last column (2x4)"
+  },
+  {
+   "name": "123-multiples-grid-rows",
+   "title": "Raster with 2 rows chosen: 6 products as 2x3 with the average"
+  },
+  {
+   "name": "124-multiples-grid-variance",
+   "title": "Raster, variances: the 0-lines of a row at one height"
+  },
+  {
+   "name": "125-multiples-grid-chart",
+   "title": "Raster of the extended chart: 4 products and the total as 2x3"
+  },
+  {
+   "name": "126-multiples-small-and-total",
+   "title": "A large and a very small product with the total, line after the last-closed month: one scale, the line only up to the highest number"
+  },
+  {
+   "name": "127-closed-line-percent",
+   "title": "Line after the last-closed month with a ΔPL% chart: from under the month names up to the highest percentage"
+  },
+  {
+   "name": "128-split-waterfall-september",
+   "title": "AC&FC vs PL, actuals up to September, waterfall in two parts (switch): PL 1..9 / 10..12"
+  },
+  {
+   "name": "129-split-waterfall-py",
+   "title": "AC&FC vs PY, waterfall in two parts (switch)"
+  },
+  {
+   "name": "130-multiples-totals-beside",
+   "title": "Small multiples with the totals next to the chart: Totals:, a square per scenario, the lowest on the 0-line"
+  },
+  {
+   "name": "131-multiples-combined-totals-beside",
+   "title": "Values and variances with the totals next to the chart (PL, FC, AC)"
+  },
+  {
+   "name": "132-running-month-overlap",
+   "title": "September with actuals so far (17) and a forecast (26), overlapping: AC dark, FC above it; the variance solid as far as AC goes beyond PL"
+  },
+  {
+   "name": "133-running-month-stacked",
+   "title": "As 132, stacked: FC on top of AC (the month counts 43)"
+  },
+  {
+   "name": "134-running-month-simple",
+   "title": "As 132 in the simpler chart with values and variances"
+  },
+  {
+   "name": "135-language-english",
+   "title": "A Dutch report with the language of the visual set to English"
+  },
+  {
+   "name": "136-quarters",
+   "title": "Quarters: Q1, Q2 actuals, Q3 actuals and forecast (the last-closed month August in it), Q4 forecast"
+  },
+  {
+   "name": "137-quarters-running-month",
+   "title": "Quarters with a running month (September actuals and forecast)"
+  },
+  {
+   "name": "138-quarters-split-waterfall",
+   "title": "Quarters, waterfall in two parts: split after the last whole closed quarter (Q2)"
+  },
+  {
+   "name": "139-quarters-table",
+   "title": "Quarters in the table"
+  },
+  {
+   "name": "140-quarters-simple",
+   "title": "Quarters in the simpler chart with values and variances"
+  },
+  {
+   "name": "141-multiples-plan-missing",
+   "title": "AC1&FC1 vs AC2&FC2 with PL as context; Product B has no plan: no PL in that chart only"
+  },
+  {
+   "name": "142-ratios",
+   "title": "Kind of values: ratios: thin columns, the variances per month, no year columns nor waterfall"
+  },
+  {
+   "name": "143-ratios-quarters",
+   "title": "Ratios per quarter: periods 1..4 are Q1..Q4; Q3 running (actuals and forecast): the forecast only"
+  },
+  {
+   "name": "144-ratios-quarters-extra",
+   "title": "Ratios per quarter while periods 5..12 have data too: those are left out, a note"
+  },
+  {
+   "name": "145-ratios-running-month",
+   "title": "Ratios per month with a running month (September actuals and forecast): the forecast only"
+  },
+  {
+   "name": "146-numbers-halo",
+   "title": "As 133 with the numbers in the columns black with a white edge (AC and FC)"
+  },
+  {
+   "name": "147-reference-numbers",
+   "title": "AC&FC vs PY with the numbers of the PY columns where they stick out and fit"
+  },
+  {
+   "name": "148-reference-numbers-simple",
+   "title": "Simpler chart, values and variances, with the numbers of the PL columns where they fit"
+  },
+  {
+   "name": "149-reference-numbers-multiples",
+   "title": "Small multiples of the extended chart, AC&FC vs PY, with the numbers of the PY columns where they fit"
+  },
+  {
+   "name": "150-ytd",
+   "title": "AC&FC vs PL with AC ytd and FC ytd columns behind the months (switch); the last one equals the right total"
+  },
+  {
+   "name": "151-ytd-running-month",
+   "title": "As 150 with a running month (September actuals and forecast, stacked): it counts as FC ytd"
+  },
+  {
+   "name": "152-ytd-split-waterfall",
+   "title": "As 128 (waterfall in two parts) with the ytd columns"
+  },
+  {
+   "name": "153-ytd-quarters",
+   "title": "Quarters with the ytd columns"
+  },
+  {
+   "name": "154-ytd-period-closed",
+   "title": "Period up to the last-closed month (AC&PL vs PL): only AC ytd, ending at the right total"
+  },
+  {
+   "name": "155-ytd-multiples",
+   "title": "Small multiples of the extended chart with the ytd columns"
+  },
+  {
+   "name": "156-ytd-pl-vs-py",
+   "title": "PL vs PY with the switch on: no ytd columns (only with AC or AC&FC as the base)"
+  },
+  {
+   "name": "157-simple-percent-outlier",
+   "title": "Simpler chart, variances in % with an outlier (May): the stem, the number at the broad side of the triangle; no % signs"
+  },
+  {
+   "name": "158-multiples-percent-outlier",
+   "title": "Small multiples in %, an outlier in May: one limit for all charts"
+  },
+  {
+   "name": "159-multiples-years-average-error",
+   "title": "Years as small multiples (2026 actuals, 2027 forecast) with the average: the scenarios differ per month, so no average but its reason"
+  },
+  {
+   "name": "160-multiples-years-average-error-percent",
+   "title": "As 159 in %: no average; one outlier limit for the two years"
+  },
+  {
+   "name": "161-multiples-years-average-error-table",
+   "title": "As 159 as tables: in place of the average table its reason"
+  },
+  {
+   "name": "162-percent-outlier-small",
+   "title": "A small chart with an outlier (May +100): its triangle as far as the number of the largest other pin (+73), the number before it"
+  },
+  {
+   "name": "163-percent-outlier-length",
+   "title": "Extended chart, ΔPL% with an outlier: the triangle at least as far as the numbers of the other pins"
+  },
+  {
+   "name": "164-plan-year-zero",
+   "title": "PL in month 0 is 0 and PL per month: the 0 is ignored, so no note"
+  },
+  {
+   "name": "165-ytd-numbers-grey",
+   "title": "As 150 with the totals of the ytd columns: grey, 100% (as the names), only where they touch no other text"
+  },
+  {
+   "name": "166-ytd-numbers-black",
+   "title": "As 150 with the totals of the ytd columns: black, 90% size (as the names), only where they touch no other text"
+  },
+  {
+   "name": "167-acfc1-vs-fc2",
+   "title": "AC&FC1 vs FC2: actuals with the newest forecast against the previous forecast (whole year)"
+  },
+  {
+   "name": "168-acfc1-vs-fc2-missing",
+   "title": "AC&FC1 vs FC2 without FC2: the message that two forecasts are needed"
+  },
+  {
+   "name": "169-multiples-topn-buttons",
+   "title": "Small multiples Top 3 with the rest in Other: \"−\" and \"+\" after \"Top 3\" in the title (shown while the mouse is over the visual)"
+  },
+  {
+   "name": "170-multiples-topn-buttons-all",
+   "title": "Small multiples without a Top-N: only \"−\" in the title, to start showing fewer charts on their own"
+  },
+  {
+   "name": "171-no-title",
+   "title": "Title lines: no title; the chart uses the whole height"
+  },
+  {
+   "name": "172-no-title-filter",
+   "title": "No title with a filter text: the filter goes to the footnote, without \"*\""
+  },
+  {
+   "name": "173-footnote-reserved",
+   "title": "Empty footnote with \"Keep the space when empty\": the chart is as high as in 174"
+  },
+  {
+   "name": "174-footnote-one-line",
+   "title": "Footnote of one line, to compare with 173"
+  },
+  {
+   "name": "175-ytd-black-100",
+   "title": "Ytd names and numbers black at 100%"
+  },
+  {
+   "name": "176-ytd-grey-90",
+   "title": "Ytd names and numbers grey at 90%"
+  },
+  {
+   "name": "177-ytd-own-names",
+   "title": "Own names for the ytd columns (\"Actuals YTD\", \"Forecast YTG\"), also in the tooltip"
+  },
+  {
+   "name": "178-ytd-decimals",
+   "title": "Ytd numbers with the decimals of the total columns (one decimal)"
+  },
+  {
+   "name": "179-scaling-band",
+   "title": "Scaling band at 20 (format pane, in mUSD)"
+  },
+  {
+   "name": "180-scaling-band-field",
+   "title": "Scaling band from the field (100) goes before the format pane (20)"
+  },
+  {
+   "name": "181-highlight",
+   "title": "Highlighting from another visual: the values view, the part in blue, the rest lighter; March not highlighted"
+  },
+  {
+   "name": "182-highlight-normal",
+   "title": "Highlighting with the rest as it is"
+  },
+  {
+   "name": "183-highlight-off",
+   "title": "Highlighting off: the highlighted values as a filter (the extended chart of the part)"
+  },
+  {
+   "name": "184-highlight-running-month",
+   "title": "Highlighting with a running month (September actuals and forecast)"
+  },
+  {
+   "name": "185-highlight-table",
+   "title": "Highlighting in the table: the highlighted values in blue"
+  },
+  {
+   "name": "186-highlight-quarters",
+   "title": "Highlighting per quarter"
+  },
+  {
+   "name": "187-highlight-multiples",
+   "title": "Highlighting in small multiples"
+  },
+  {
+   "name": "188-no-arrows",
+   "title": "Interaction: no arrows between the views"
+  },
+  {
+   "name": "189-ellipses-off-kept",
+   "title": "Ellipses switched off: the ellipses already placed stay"
+  },
+  {
+   "name": "190-panel-story-off",
+   "title": "Extra variance chart for the context without the repeated storytelling variance (switch off)"
+  },
+  {
+   "name": "191-panel-story-percent",
+   "title": "The repeated storytelling variance shares its ellipse and percentage with the main chart"
+  },
+  {
+   "name": "192-split-waterfall-percent",
+   "title": "As 67: the storytelling variance of the first waterfall with its percentage (+1 against PL 1..6)"
+  },
+  {
+   "name": "99-plan-year-spread-context",
+   "title": "PL annual value spread, as context with AC&FC vs PY"
+  },
+  {
+   "name": "31-all-panels-low",
+   "title": "All variance charts in a low visual (panels that do not fit are left out)"
+  }
+ ]
+}
